@@ -1,0 +1,18 @@
+const router = require('express').Router();
+const { getJobs, getJobById, createJob, updateJob, deleteJob, updateJobStatus, getMyJobs } = require('../controllers/job.controller');
+const { authenticate, authorize } = require('../middleware/auth');
+
+// Public routes
+router.get('/', getJobs);
+router.get('/employer/my-jobs', authenticate, authorize('EMPLOYER'), getMyJobs);
+router.get('/:id', getJobById);
+
+// Employer routes
+router.post('/', authenticate, authorize('EMPLOYER'), createJob);
+router.put('/:id', authenticate, authorize('EMPLOYER'), updateJob);
+router.delete('/:id', authenticate, authorize('EMPLOYER', 'ADMIN'), deleteJob);
+
+// Admin routes
+router.patch('/:id/status', authenticate, authorize('ADMIN'), updateJobStatus);
+
+module.exports = router;

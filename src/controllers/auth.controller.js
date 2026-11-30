@@ -1,0 +1,124 @@
+const bcrypt = require('bcryptjs');
+const prisma = require('../utils/prisma');
+const { generateToken } = require('../utils/jwt');
+
+// POST /api/auth/register
+const register = async (req, res) => {
+  try {
+    const { email, password, firstName, lastName, role } = req.body;
+
+    // Only allow EMPLOYER and JOB_SEEKER registration (ADMIN created separately)
+    const allowedRoles = ['EMPLOYER', 'JOB_SEEKER'];
+    const userRole = allowedRoles.includes(role) ? role : 'JOB_SEEKER';
+
+    // Check existing user
+    const existing = await prisma.user.findUnique({ where: { email } });
+    if (existing) {
+      return res.status(409).json({ success: false, message: 'Email already registered.' });
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    const user = await prisma.user.create({
+      data: {
+        email,
+        password: hashedPassword,
+        firstName,
+        lastName,
+        role: userRole,
+        ...(userRole === 'JOB_SEEKER' && {
+          jobSeekerProfile: { create: {} },
+        }),
+      },
+      include: { company: true, jobSeekerProfile: true },
+    });
+
+    user.password = undefined;
+
+    const token = generateToken({ id: user.id, email: user.email, role: user.role });
+
+    return res.status(201).json({
+      success: true,
+      message: 'Registration successful.',
+      data: { user, token },
+    });
+  } catch (error) {
+    console.error('Register error:', error);
+    return res.status(500).json({ success: false, message: 'Registration failed.' });
+  }
+};
+
+// POST /api/auth/login
+const login = async (req, res) => {
+  try {
+    const { email, password } = req.body;
+
+    const user = await prisma.user.findUnique({
+      where: { email },
+      include: { company: true, jobSeekerProfile: true },
+    });
+
+    if (!user) {
+      return res.status(401).json({ success: false, message: 'Invalid email or password.' });
+    }
+
+    if (!user.isActive) {
+      return res.status(403).json({ success: false, message: 'Your account has been deactivated. Contact support.' });
+    }
+
+    const isMatch = await bcrypt.compare(password, user.password);
+    if (!isMatch) {
+      return res.status(401).json({ success: false, message: 'Invalid email or password.' });
+    }
+
+    user.password = undefined;
+
+    const token = generateToken({ id: user.id, email: user.email, role: user.role });
+
+    return res.json({
+      success: true,
+      message: 'Login successful.',
+      data: { user, token },
+    });
+  } catch (error) {
+    console.error('Login error:', error);
+    return res.status(500).json({ success: false, message: 'Login failed.' });
+  }
+};
+
+// GET /api/auth/me
+const getMe = async (req, res) => {
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: req.user.id },
+      include: { company: true, jobSeekerProfile: true },
+    });
+    user.password = undefined;
+    return res.json({ success: true, data: { user } });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: 'Failed to fetch profile.' });
+  }
+};
+
+// PATCH /api/auth/change-password
+const changePassword = async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+
+    const user = await prisma.user.findUnique({ where: { id: req.user.id } });
+    const isMatch = await bcrypt.compare(currentPassword, user.password);
+
+    if (!isMatch) {
+      return res.status(400).json({ success: false, message: 'Current password is incorrect.' });
+    }
+
+    const hashed = await bcrypt.hash(newPassword, 10);
+    await prisma.user.update({ where: { id: req.user.id }, data: { password: hashed } });
+
+    return res.json({ success: true, message: 'Password changed successfully.' });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: 'Failed to change password.' });
+  }
+};
+
+module.exports = { register, login, getMe, changePassword };
