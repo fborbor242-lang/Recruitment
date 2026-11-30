@@ -1,0 +1,211 @@
+import React, { useState, useEffect } from 'react'
+import { useParams, Link, useNavigate } from 'react-router-dom'
+import { MapPin, Briefcase, DollarSign, Calendar, Building2, Users, ArrowLeft, ExternalLink, Clock } from 'lucide-react'
+import Navbar from '../../components/Navbar'
+import Footer from '../../components/Footer'
+import LoadingSpinner from '../../components/LoadingSpinner'
+import StatusBadge from '../../components/StatusBadge'
+import { useAuth } from '../../contexts/AuthContext'
+import api from '../../lib/axios'
+
+export default function JobDetailPage() {
+  const { id } = useParams()
+  const navigate = useNavigate()
+  const { user } = useAuth()
+  const [job, setJob] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [applying, setApplying] = useState(false)
+  const [coverLetter, setCoverLetter] = useState('')
+  const [showApplyForm, setShowApplyForm] = useState(false)
+  const [alreadyApplied, setAlreadyApplied] = useState(false)
+  const [message, setMessage] = useState(null)
+
+  useEffect(() => {
+    api.get(`/jobs/${id}`)
+      .then((res) => setJob(res.data.data.job))
+      .catch(() => navigate('/jobs'))
+      .finally(() => setLoading(false))
+  }, [id])
+
+  useEffect(() => {
+    if (user?.role === 'JOB_SEEKER') {
+      api.get('/applications/my').then((res) => {
+        const applied = res.data.data.applications.some((a) => a.job.id === id)
+        setAlreadyApplied(applied)
+      }).catch(() => {})
+    }
+  }, [user, id])
+
+  const handleApply = async (e) => {
+    e.preventDefault()
+    setApplying(true)
+    try {
+      await api.post('/applications', { jobId: id, coverLetter })
+      setAlreadyApplied(true)
+      setShowApplyForm(false)
+      setMessage({ type: 'success', text: 'Application submitted successfully!' })
+    } catch (err) {
+      setMessage({ type: 'error', text: err.response?.data?.message || 'Failed to apply.' })
+    } finally {
+      setApplying(false)
+    }
+  }
+
+  if (loading) return (
+    <div className="min-h-screen flex flex-col">
+      <Navbar />
+      <div className="flex-1 flex items-center justify-center"><LoadingSpinner /></div>
+    </div>
+  )
+
+  if (!job) return null
+
+  const salary = job.salaryMin || job.salaryMax
+    ? `${job.currency} ${job.salaryMin?.toLocaleString() || '?'} – ${job.salaryMax?.toLocaleString() || '?'}`
+    : 'Not specified'
+
+  return (
+    <div className="min-h-screen flex flex-col">
+      <Navbar />
+
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full flex-1">
+        <Link to="/jobs" className="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-primary-600 mb-6">
+          <ArrowLeft className="w-4 h-4" /> Back to Jobs
+        </Link>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Main content */}
+          <div className="lg:col-span-2 space-y-5">
+            <div className="card">
+              <div className="flex items-start gap-4">
+                <div className="w-16 h-16 bg-gray-100 rounded-xl flex items-center justify-center flex-shrink-0">
+                  <Building2 className="w-8 h-8 text-gray-400" />
+                </div>
+                <div>
+                  <h1 className="text-2xl font-bold text-gray-900">{job.title}</h1>
+                  <p className="text-primary-600 font-medium mt-1">{job.company?.name}</p>
+                  <div className="flex flex-wrap gap-3 mt-2 text-sm text-gray-500">
+                    <span className="flex items-center gap-1"><MapPin className="w-4 h-4" /> {job.location}</span>
+                    <span className="flex items-center gap-1"><DollarSign className="w-4 h-4" /> {salary}</span>
+                    <span className="flex items-center gap-1"><Briefcase className="w-4 h-4" /> {job.jobType?.replace('_', ' ')}</span>
+                    {job.deadline && <span className="flex items-center gap-1"><Calendar className="w-4 h-4" /> Deadline: {new Date(job.deadline).toLocaleDateString()}</span>}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="card">
+              <h2 className="text-lg font-semibold mb-3">Job Description</h2>
+              <div className="text-gray-600 text-sm leading-relaxed whitespace-pre-line">{job.description}</div>
+            </div>
+
+            {job.requirements && (
+              <div className="card">
+                <h2 className="text-lg font-semibold mb-3">Requirements</h2>
+                <div className="text-gray-600 text-sm leading-relaxed whitespace-pre-line">{job.requirements}</div>
+              </div>
+            )}
+
+            {job.benefits && (
+              <div className="card">
+                <h2 className="text-lg font-semibold mb-3">Benefits</h2>
+                <div className="text-gray-600 text-sm leading-relaxed whitespace-pre-line">{job.benefits}</div>
+              </div>
+            )}
+
+            {/* Apply form */}
+            {showApplyForm && (
+              <div className="card border-primary-200">
+                <h2 className="text-lg font-semibold mb-4">Submit Application</h2>
+                {message && (
+                  <div className={`mb-4 p-3 rounded-lg text-sm ${message.type === 'success' ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>
+                    {message.text}
+                  </div>
+                )}
+                <form onSubmit={handleApply}>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Cover Letter (optional)</label>
+                  <textarea
+                    rows={5} value={coverLetter} onChange={(e) => setCoverLetter(e.target.value)}
+                    className="input-field mb-4" placeholder="Introduce yourself and explain why you're a great fit..."
+                  />
+                  <div className="flex gap-3">
+                    <button type="submit" disabled={applying} className="btn-primary">
+                      {applying ? 'Submitting...' : 'Submit Application'}
+                    </button>
+                    <button type="button" onClick={() => setShowApplyForm(false)} className="btn-secondary">Cancel</button>
+                  </div>
+                </form>
+              </div>
+            )}
+
+            {message && !showApplyForm && (
+              <div className={`p-3 rounded-lg text-sm ${message.type === 'success' ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>
+                {message.text}
+              </div>
+            )}
+          </div>
+
+          {/* Sidebar */}
+          <div className="space-y-5">
+            {/* Apply button */}
+            <div className="card text-center">
+              {!user ? (
+                <>
+                  <p className="text-sm text-gray-500 mb-3">Login to apply for this job</p>
+                  <Link to="/login" className="btn-primary w-full block">Login to Apply</Link>
+                </>
+              ) : user.role === 'JOB_SEEKER' ? (
+                alreadyApplied ? (
+                  <div className="text-center">
+                    <div className="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-2">
+                      <Briefcase className="w-6 h-6 text-green-600" />
+                    </div>
+                    <p className="text-green-700 font-medium">Already Applied</p>
+                    <Link to="/seeker/applications" className="text-sm text-primary-600 hover:underline mt-1 block">View your applications</Link>
+                  </div>
+                ) : (
+                  <button onClick={() => setShowApplyForm(true)} className="btn-primary w-full">Apply Now</button>
+                )
+              ) : (
+                <p className="text-sm text-gray-400">Only job seekers can apply</p>
+              )}
+            </div>
+
+            {/* Job summary */}
+            <div className="card">
+              <h3 className="font-semibold mb-3">Job Overview</h3>
+              <ul className="space-y-3 text-sm">
+                <li className="flex justify-between"><span className="text-gray-500">Category</span><span className="font-medium">{job.category?.name}</span></li>
+                <li className="flex justify-between"><span className="text-gray-500">Job Type</span><span className="font-medium">{job.jobType?.replace('_', ' ')}</span></li>
+                <li className="flex justify-between"><span className="text-gray-500">Location</span><span className="font-medium">{job.location}</span></li>
+                <li className="flex justify-between"><span className="text-gray-500">Salary</span><span className="font-medium">{salary}</span></li>
+                <li className="flex justify-between"><span className="text-gray-500">Posted</span><span className="font-medium">{new Date(job.createdAt).toLocaleDateString()}</span></li>
+                <li className="flex justify-between"><span className="text-gray-500">Applicants</span><span className="font-medium">{job._count?.applications || 0}</span></li>
+                <li className="flex justify-between"><span className="text-gray-500">Status</span><StatusBadge status={job.status} /></li>
+              </ul>
+            </div>
+
+            {/* Company info */}
+            <div className="card">
+              <h3 className="font-semibold mb-3">About {job.company?.name}</h3>
+              {job.company?.description && (
+                <p className="text-sm text-gray-600 mb-3 line-clamp-3">{job.company.description}</p>
+              )}
+              {job.company?.website && (
+                <a href={job.company.website} target="_blank" rel="noreferrer"
+                  className="text-sm text-primary-600 hover:underline flex items-center gap-1">
+                  Visit website <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              )}
+              <Link to={`/companies/${job.company?.id}`} className="text-sm text-primary-600 hover:underline block mt-2">
+                View company profile
+              </Link>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <Footer />
+    </div>
+  )
+}

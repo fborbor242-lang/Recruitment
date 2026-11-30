@@ -1,0 +1,87 @@
+import React, { useState } from 'react'
+import { Link, useNavigate, useLocation } from 'react-router-dom'
+import { Briefcase, Eye, EyeOff } from 'lucide-react'
+import { useAuth } from '../../contexts/AuthContext'
+
+export default function LoginPage() {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const { login } = useAuth()
+  const [form, setForm] = useState({ email: '', password: '' })
+  const [showPass, setShowPass] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+
+  const getDashboard = (role) => {
+    if (role === 'ADMIN') return '/admin'
+    if (role === 'EMPLOYER') return '/employer'
+    return '/seeker'
+  }
+
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+    setError('')
+    setLoading(true)
+    try {
+      const user = await login(form.email, form.password)
+      const dest = location.state?.from || getDashboard(user.role)
+      navigate(dest, { replace: true })
+    } catch (err) {
+      setError(err.response?.data?.message || 'Login failed. Please try again.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-primary-50 to-blue-100 flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-8">
+        <div className="text-center mb-8">
+          <Link to="/" className="inline-flex items-center gap-2 text-primary-600 font-bold text-xl mb-2">
+            <Briefcase className="w-6 h-6" /> JobConnect
+          </Link>
+          <h1 className="text-2xl font-bold text-gray-900">Welcome back</h1>
+          <p className="text-gray-500 text-sm mt-1">Sign in to your account</p>
+        </div>
+
+        {error && <div className="mb-4 p-3 bg-red-50 text-red-700 rounded-lg text-sm">{error}</div>}
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+            <input type="email" required placeholder="you@example.com"
+              value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })}
+              className="input-field" autoComplete="email" />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Password</label>
+            <div className="relative">
+              <input type={showPass ? 'text' : 'password'} required placeholder="••••••••"
+                value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })}
+                className="input-field pr-10" autoComplete="current-password" />
+              <button type="button" onClick={() => setShowPass(!showPass)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+                {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+          </div>
+          <button type="submit" disabled={loading} className="btn-primary w-full py-2.5">
+            {loading ? 'Signing in...' : 'Sign In'}
+          </button>
+        </form>
+
+        <p className="text-center text-sm text-gray-500 mt-6">
+          Don't have an account?{' '}
+          <Link to="/register" className="text-primary-600 font-medium hover:underline">Create account</Link>
+        </p>
+
+        <div className="mt-6 p-3 bg-gray-50 rounded-lg text-xs text-gray-500">
+          <p className="font-semibold mb-1">Demo credentials:</p>
+          <p>Admin: admin@jobconnect.com / Admin@123</p>
+          <p>Employer: employer@techcorp.com / Employer@123</p>
+          <p>Seeker: seeker@example.com / Seeker@123</p>
+        </div>
+      </div>
+    </div>
+  )
+}
