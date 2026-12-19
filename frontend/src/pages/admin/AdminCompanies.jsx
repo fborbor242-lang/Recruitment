@@ -96,40 +96,48 @@ export default function AdminCompanies({ verificationOnly = false }) {
           <button onClick={() => fetchCompanies(search)} className="btn-primary text-sm py-2 px-4">Search</button>
         </div>
 
-        <p className="mb-3 text-sm text-gray-500">{pagination.total ?? 0} institutions</p>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-semibold text-gray-900">Institution directory</h2>
+            <p className="mt-1 text-sm text-gray-500">Review institution details and verification status.</p>
+          </div>
+          <span className="rounded-full bg-gray-100 px-3 py-1 text-sm text-gray-600">
+            {pagination.total ?? 0} institutions
+          </span>
+        </div>
         {loading ? <div className="flex justify-center py-16"><LoadingSpinner /></div> : companies.length === 0 ? (
           <div className="rounded-xl border border-dashed border-gray-200 py-12 text-center text-sm text-gray-500">
             No institutions match these filters.
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[58rem] text-sm">
-              <thead>
-                <tr className="border-b border-gray-100 text-left text-gray-500">
-                  <th className="pb-3 font-medium">Institution</th>
-                  <th className="pb-3 font-medium">Representative</th>
-                  <th className="pb-3 font-medium">Location</th>
-                  <th className="pb-3 font-medium">Vacancies</th>
-                  <th className="pb-3 font-medium">Status</th>
-                  <th className="pb-3 font-medium">Actions</th>
+          <div className="-mx-1 overflow-x-auto rounded-lg border border-gray-200">
+            <table className="w-full min-w-[64rem] text-sm">
+              <thead className="sticky top-0 z-10 bg-gray-50">
+                <tr className="border-b border-gray-200 text-left text-xs uppercase tracking-wide text-gray-600">
+                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">Institution</th>
+                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">Representative</th>
+                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">Location</th>
+                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">Vacancies</th>
+                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">Status</th>
+                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-50">
+              <tbody className="divide-y divide-gray-100">
                 {companies.map((company) => (
                   <tr key={company.id} className="align-top hover:bg-gray-50">
-                    <td className="py-3">
+                    <td className="px-4 py-4">
                       <p className="font-medium text-gray-900">{company.name}</p>
                       <p className="mt-1 text-xs text-gray-500">{company.industry || 'Organization'} · {new Date(company.createdAt).toLocaleDateString()}</p>
                       {company.verificationReason && <p className="mt-1 max-w-xs text-xs text-amber-700">{company.verificationReason}</p>}
                       {company.verificationNotes && <p className="mt-1 max-w-xs text-xs text-gray-500">Internal: {company.verificationNotes}</p>}
                     </td>
-                    <td className="py-3 text-gray-600">
+                    <td className="px-4 py-4 text-gray-600">
                       {company.user ? <>{company.user.firstName} {company.user.lastName}<br /><span className="text-xs text-gray-500">{company.user.email}</span></> : '—'}
                     </td>
-                    <td className="py-3 text-gray-500">{company.location || '—'}</td>
-                    <td className="py-3 text-gray-500">{company._count?.jobs || 0}</td>
-                    <td className="py-3"><StatusBadge status={company.status} /></td>
-                    <td className="py-3">
+                    <td className="px-4 py-4 text-gray-600">{company.location || '—'}</td>
+                    <td className="px-4 py-4 text-gray-600">{company._count?.jobs || 0}</td>
+                    <td className="px-4 py-4"><StatusBadge status={company.status} /></td>
+                    <td className="px-4 py-4">
                       <div className="flex min-w-32 flex-wrap gap-2">
                         {company.status !== 'VERIFIED' && (
                           <button
