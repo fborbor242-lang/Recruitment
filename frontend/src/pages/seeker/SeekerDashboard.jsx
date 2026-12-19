@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Briefcase, Clock, CheckCircle, Star, Bookmark, XCircle } from 'lucide-react'
+import { Briefcase, Clock, CheckCircle, Star, Bookmark, XCircle, Eye, CalendarDays, Bell } from 'lucide-react'
 import DashboardLayout from '../../components/DashboardLayout'
 import StatusBadge from '../../components/StatusBadge'
 import LoadingSpinner from '../../components/LoadingSpinner'
@@ -42,7 +42,7 @@ export default function SeekerDashboard() {
       </section>
 
       {/* Stats */}
-      <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
+      <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-3 2xl:grid-cols-6">
         {[
           { label: 'Applications', value: stats.totalApplications || 0, icon: Briefcase, color: 'bg-primary-50 text-primary-700' },
           { label: 'In review', value: stats.pendingApplications || 0, icon: Clock, color: 'bg-amber-50 text-amber-700' },
@@ -50,6 +50,9 @@ export default function SeekerDashboard() {
           { label: 'Successful offers', value: stats.hiredApplications || 0, icon: CheckCircle, color: 'bg-green-50 text-green-700' },
           { label: 'Not selected', value: stats.rejectedApplications || 0, icon: XCircle, color: 'bg-red-50 text-red-700' },
           { label: 'Saved jobs', value: stats.savedJobs || 0, icon: Bookmark, color: 'bg-cyan-50 text-cyan-800' },
+          { label: 'Jobs viewed', value: stats.totalJobsViewed || 0, icon: Eye, color: 'bg-sky-50 text-sky-700' },
+          { label: 'Upcoming interviews', value: stats.upcomingInterviews || 0, icon: CalendarDays, color: 'bg-indigo-50 text-indigo-700' },
+          { label: 'Unread notifications', value: stats.unreadNotifications || 0, icon: Bell, color: 'bg-orange-50 text-orange-700' },
         ].map(({ label, value, icon: Icon, color }) => (
           <div key={label} className="card">
             <div className="flex items-center gap-3">
@@ -97,6 +100,21 @@ export default function SeekerDashboard() {
         )}
       </section>
 
+      <section className="mb-6">
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold text-gray-900">Recently posted jobs</h2>
+            <p className="mt-1 text-sm text-gray-500">The latest active vacancies from verified institutions.</p>
+          </div>
+          <Link to="/seeker/jobs" className="text-sm font-medium text-primary-700 hover:underline">Browse jobs</Link>
+        </div>
+        {data?.recentJobs?.length ? (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+            {data.recentJobs.map((job) => <JobCard key={job.id} job={job} />)}
+          </div>
+        ) : <div className="card py-8 text-center text-sm text-gray-500">No active vacancies have been posted yet.</div>}
+      </section>
+
       {/* Recent Applications */}
       <div className="card">
         <div className="flex items-center justify-between mb-4">
@@ -130,6 +148,43 @@ export default function SeekerDashboard() {
             </table>
           </div>
         )}
+      </div>
+
+      <div className="mt-6 grid gap-6 xl:grid-cols-2">
+        <section className="card">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-lg font-semibold">Upcoming interviews</h2>
+            <Link to="/seeker/interviews" className="text-sm text-primary-700 hover:underline">View all</Link>
+          </div>
+          {data?.upcomingInterviews?.length ? (
+            <div className="space-y-3">
+              {data.upcomingInterviews.map((interview) => (
+                <div key={interview.id} className="rounded-lg border border-gray-100 p-3">
+                  <p className="font-medium text-gray-900">{interview.application.job.title}</p>
+                  <p className="mt-1 text-sm text-gray-500">{interview.application.job.company.name} · {new Date(interview.scheduledAt).toLocaleString()}</p>
+                  {interview.location && <p className="mt-1 text-xs text-gray-500">{interview.location}</p>}
+                </div>
+              ))}
+            </div>
+          ) : <p className="py-6 text-center text-sm text-gray-500">No upcoming interviews.</p>}
+        </section>
+
+        <section className="card">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-lg font-semibold">Recent notifications</h2>
+            <Link to="/seeker/notifications" className="text-sm text-primary-700 hover:underline">View all</Link>
+          </div>
+          {data?.recentNotifications?.length ? (
+            <div className="divide-y divide-gray-100">
+              {data.recentNotifications.slice(0, 4).map((notification) => (
+                <Link key={notification.id} to={notification.link || '/seeker/notifications'} className="block py-3">
+                  <p className="font-medium text-gray-900">{notification.title}</p>
+                  <p className="mt-1 text-sm text-gray-500">{notification.body}</p>
+                </Link>
+              ))}
+            </div>
+          ) : <p className="py-6 text-center text-sm text-gray-500">No notifications yet.</p>}
+        </section>
       </div>
     </DashboardLayout>
   )

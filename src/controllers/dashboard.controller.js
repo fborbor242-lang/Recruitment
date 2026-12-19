@@ -6,11 +6,11 @@ const getSeekerDashboard = async (req, res) => {
     const userId = req.user.id;
     const profile = req.user.jobSeekerProfile;
     const now = new Date();
-    const skillTerms = (profile?.skills || '')
-      .split(',')
-      .map((skill) => skill.trim())
-      .filter(Boolean)
-      .slice(0, 5);
+    const storedSkills = await prisma.seekerSkill.findMany({ where: { userId }, select: { name: true } });
+    const skillTerms = [...new Set([
+      ...(profile?.skills || '').split(',').map((skill) => skill.trim()),
+      ...storedSkills.map((skill) => skill.name.trim()),
+    ].filter(Boolean))].slice(0, 8);
     const recommendationMatches = [
       ...(profile?.location ? [{ location: { contains: profile.location, mode: 'insensitive' } }] : []),
       ...skillTerms.map((skill) => ({
@@ -37,8 +37,18 @@ const getSeekerDashboard = async (req, res) => {
       rejectedApplications,
       hiredApplications,
       savedJobs,
+      totalJobsViewed,
+      upcomingInterviewCount,
+      unreadNotifications,
+      educationCount,
+      experienceCount,
+      certificationCount,
+      skillCount,
       recentApplications,
       recommendedJobs,
+      recentJobs,
+      upcomingInterviews,
+      recentNotifications,
     ] = await Promise.all([
       prisma.application.count({ where: { userId } }),
       prisma.application.count({ where: { userId, status: { in: ['PENDING', 'REVIEWED'] } } }),
@@ -46,6 +56,13 @@ const getSeekerDashboard = async (req, res) => {
       prisma.application.count({ where: { userId, status: 'REJECTED' } }),
       prisma.application.count({ where: { userId, status: 'HIRED' } }),
       prisma.savedJob.count({ where: { userId } }),
+      prisma.jobView.aggregate({ where: { userId }, _sum: { viewCount: true } }),
+      prisma.interview.count({ where: { application: { userId }, status: 'SCHEDULED', scheduledAt: { gte: now } } }),
+      prisma.notification.count({ where: { userId, readAt: null } }),
+      prisma.educationRecord.count({ where: { userId } }),
+      prisma.workExperience.count({ where: { userId } }),
+      prisma.certification.count({ where: { userId } }),
+      prisma.seekerSkill.count({ where: { userId } }),
       prisma.application.findMany({
         where: { userId },
         select: {
@@ -79,7 +96,45 @@ const getSeekerDashboard = async (req, res) => {
         orderBy: { createdAt: 'desc' },
         take: 4,
       }),
+      prisma.job.findMany({
+        where: {
+          status: 'APPROVED',
+          OR: [{ deadline: null }, { deadline: { gte: now } }],
+          company: { isVerified: true, status: 'VERIFIED' },
+        },
+        include: {
+          company: { select: { id: true, name: true, logoUrl: true, location: true } },
+          category: { select: { id: true, name: true, slug: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 4,
+      }),
+      prisma.interview.findMany({
+        where: { application: { userId }, status: 'SCHEDULED', scheduledAt: { gte: now } },
+        select: {
+          id: true,
+          scheduledAt: true,
+          location: true,
+          meetingUrl: true,
+          application: {
+            select: { job: { select: { title: true, company: { select: { name: true } } } } },
+          },
+        },
+        orderBy: { scheduledAt: 'asc' },
+        take: 3,
+      }),
+      prisma.notification.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'desc' },
+        take: 5,
+      }),
     ]);
+    profileCompletionItems.push(
+      educationCount > 0,
+      experienceCount > 0,
+      certificationCount > 0,
+      skillCount > 0,
+    );
     const profileCompletion = Math.round(
       (profileCompletionItems.filter(Boolean).length / profileCompletionItems.length) * 100
     );
@@ -94,11 +149,17 @@ const getSeekerDashboard = async (req, res) => {
           rejectedApplications,
           hiredApplications,
           savedJobs,
+          totalJobsViewed: totalJobsViewed._sum.viewCount || 0,
+          upcomingInterviews: upcomingInterviewCount,
+          unreadNotifications,
           profileCompletion,
           profileComplete: profileCompletion === 100,
         },
         recentApplications,
         recommendedJobs,
+        recentJobs,
+        upcomingInterviews,
+        recentNotifications,
       },
     });
   } catch (error) {

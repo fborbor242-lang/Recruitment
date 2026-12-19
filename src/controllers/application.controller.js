@@ -1,5 +1,5 @@
 const prisma = require('../utils/prisma');
-const path = require('path');
+const { notifyApplicationStatus } = require('../utils/seeker-notifications');
 
 // POST /api/applications (job seeker)
 const applyForJob = async (req, res) => {
@@ -29,11 +29,26 @@ const applyForJob = async (req, res) => {
       return res.status(409).json({ success: false, message: 'You have already applied for this job.' });
     }
 
-    const application = await prisma.application.create({
-      data: { jobId, userId: req.user.id, coverLetter },
-      include: {
-        job: { include: { company: { select: { name: true } }, category: true } },
-      },
+    const application = await prisma.$transaction(async (tx) => {
+      const created = await tx.application.create({
+        data: { jobId, userId: req.user.id, coverLetter },
+        include: {
+          job: { include: { company: { select: { name: true } }, category: true } },
+        },
+      });
+      await tx.applicationStatusEvent.create({
+        data: { applicationId: created.id, changedById: req.user.id, status: 'PENDING' },
+      });
+      await tx.notification.create({
+        data: {
+          userId: req.user.id,
+          type: 'APPLICATION_SUBMITTED',
+          title: 'Application submitted',
+          body: `Your application for ${created.job.title} was submitted successfully.`,
+          link: '/seeker/applications',
+        },
+      });
+      return created;
     });
 
     return res.status(201).json({ success: true, message: 'Application submitted successfully!', data: { application } });
@@ -59,6 +74,10 @@ const getMyApplications = async (req, res) => {
         withdrawnAt: true,
         createdAt: true,
         updatedAt: true,
+        statusHistory: {
+          select: { id: true, status: true, createdAt: true },
+          orderBy: { createdAt: 'asc' },
+        },
         job: {
           select: {
             id: true,
@@ -83,16 +102,25 @@ const getMyApplications = async (req, res) => {
 // PATCH /api/applications/:id/withdraw (job seeker)
 const withdrawApplication = async (req, res) => {
   try {
-    const result = await prisma.application.updateMany({
-      where: {
-        id: req.params.id,
-        userId: req.user.id,
-        status: { in: ['PENDING', 'REVIEWED'] },
-      },
-      data: { status: 'WITHDRAWN', withdrawnAt: new Date() },
+    const result = await prisma.$transaction(async (tx) => {
+      const application = await tx.application.findFirst({
+        where: { id: req.params.id, userId: req.user.id, status: { in: ['PENDING', 'REVIEWED'] } },
+        select: { id: true, jobId: true, userId: true, job: { select: { title: true } } },
+      });
+      if (!application) return null;
+      const updated = await tx.application.updateMany({
+        where: { id: application.id, userId: req.user.id, status: { in: ['PENDING', 'REVIEWED'] } },
+        data: { status: 'WITHDRAWN', withdrawnAt: new Date() },
+      });
+      if (!updated.count) return null;
+      await tx.applicationStatusEvent.create({
+        data: { applicationId: application.id, changedById: req.user.id, status: 'WITHDRAWN' },
+      });
+      await notifyApplicationStatus(tx, application, 'WITHDRAWN');
+      return application;
     });
 
-    if (!result.count) {
+    if (!result) {
       const application = await prisma.application.findFirst({
         where: { id: req.params.id, userId: req.user.id },
         select: { id: true, status: true },
@@ -138,11 +166,32 @@ const getJobApplications = async (req, res) => {
         jobSeekerProfile: {
           select: { headline: true, phone: true, location: true, skills: true, experience: true, cvUrl: true, cvFileName: true },
         },
+        seekerSkills: { select: { id: true, name: true } },
+        educationRecords: {
+          select: { id: true, institution: true, qualification: true, fieldOfStudy: true, completionDate: true, isCurrent: true },
+        },
+        workExperiences: {
+          select: { id: true, organization: true, jobTitle: true, startDate: true, endDate: true, isCurrent: true },
+        },
+        certifications: {
+          select: { id: true, name: true, issuingOrganization: true, issuedAt: true, expiresAt: true },
+        },
       };
 
     const applications = await prisma.application.findMany({
       where: { jobId },
-      select: { id: true, status: true, createdAt: true, user: { select: userSelect } },
+      select: {
+        id: true,
+        status: true,
+        createdAt: true,
+        coverLetter: true,
+        interviews: {
+          select: { id: true, scheduledAt: true, location: true, meetingUrl: true, status: true, seekerResponse: true },
+          orderBy: { scheduledAt: 'asc' },
+        },
+        _count: { select: { messages: { where: { recipientId: req.user.id, readAt: null } } } },
+        user: { select: userSelect },
+      },
       orderBy: { createdAt: 'desc' },
     });
 
@@ -245,9 +294,21 @@ const updateApplicationStatus = async (req, res) => {
       return res.status(403).json({ success: false, message: 'Not authorized.' });
     }
 
-    const updated = await prisma.application.update({
-      where: { id },
-      data: { status, notes },
+    const updated = await prisma.$transaction(async (tx) => {
+      const result = await tx.application.update({
+        where: { id },
+        data: { status, notes },
+      });
+      if (application.status !== status) {
+        await tx.applicationStatusEvent.create({
+          data: { applicationId: id, changedById: req.user.id, status },
+        });
+        await notifyApplicationStatus(tx, {
+          userId: application.userId,
+          job: { title: application.job.title },
+        }, status);
+      }
+      return result;
     });
 
     return res.json({ success: true, message: 'Application status updated.', data: { application: updated } });

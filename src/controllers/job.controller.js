@@ -1,5 +1,6 @@
 const prisma = require('../utils/prisma');
 const { writeAudit } = require('../utils/audit');
+const { notifyMatchingJobAlerts } = require('../utils/seeker-notifications');
 
 // GET /api/jobs (public)
 const getJobs = async (req, res) => {
@@ -140,7 +141,16 @@ const getJobById = async (req, res) => {
     }
 
     // Increment view count
-    await prisma.job.update({ where: { id }, data: { viewCount: { increment: 1 } } });
+    await prisma.$transaction(async (tx) => {
+      await tx.job.update({ where: { id }, data: { viewCount: { increment: 1 } } });
+      if (req.user?.role === 'JOB_SEEKER') {
+        await tx.jobView.upsert({
+          where: { userId_jobId: { userId: req.user.id, jobId: id } },
+          update: { viewCount: { increment: 1 }, lastViewedAt: new Date() },
+          create: { userId: req.user.id, jobId: id },
+        });
+      }
+    });
 
     return res.json({ success: true, data: { job } });
   } catch (error) {
@@ -162,24 +172,28 @@ const createJob = async (req, res) => {
     const moderationSetting = await prisma.systemSetting.findUnique({ where: { key: 'VACANCY_MODERATION_ENABLED' } });
     const jobStatus = moderationSetting?.value === 'false' ? 'APPROVED' : 'PENDING';
 
-    const job = await prisma.job.create({
-      data: {
-        title,
-        description,
-        requirements,
-        benefits,
-        location,
-        jobType: jobType || 'FULL_TIME',
-        salaryMin: salaryMin ? parseFloat(salaryMin) : null,
-        salaryMax: salaryMax ? parseFloat(salaryMax) : null,
-        currency: currency || 'USD',
-        deadline: deadline ? new Date(deadline) : null,
-        categoryId,
-        companyId: req.user.company.id,
-        isRemote: isRemote || false,
-        status: jobStatus,
-      },
-      include: { company: true, category: true },
+    const job = await prisma.$transaction(async (tx) => {
+      const created = await tx.job.create({
+        data: {
+          title,
+          description,
+          requirements,
+          benefits,
+          location,
+          jobType: jobType || 'FULL_TIME',
+          salaryMin: salaryMin ? parseFloat(salaryMin) : null,
+          salaryMax: salaryMax ? parseFloat(salaryMax) : null,
+          currency: currency || 'USD',
+          deadline: deadline ? new Date(deadline) : null,
+          categoryId,
+          companyId: req.user.company.id,
+          isRemote: isRemote || false,
+          status: jobStatus,
+        },
+        include: { company: true, category: true },
+      });
+      if (jobStatus === 'APPROVED') await notifyMatchingJobAlerts(tx, created.id);
+      return created;
     });
 
     return res.status(201).json({
@@ -211,18 +225,22 @@ const updateJob = async (req, res) => {
     const moderationSetting = await prisma.systemSetting.findUnique({ where: { key: 'VACANCY_MODERATION_ENABLED' } });
     const jobStatus = moderationSetting?.value === 'false' ? 'APPROVED' : 'PENDING';
 
-    const updated = await prisma.job.update({
-      where: { id },
-      data: {
-        title, description, requirements, benefits, location, jobType,
-        salaryMin: salaryMin ? parseFloat(salaryMin) : null,
-        salaryMax: salaryMax ? parseFloat(salaryMax) : null,
-        currency, isRemote,
-        deadline: deadline ? new Date(deadline) : null,
-        categoryId,
-        status: jobStatus,
-      },
-      include: { company: true, category: true },
+    const updated = await prisma.$transaction(async (tx) => {
+      const saved = await tx.job.update({
+        where: { id },
+        data: {
+          title, description, requirements, benefits, location, jobType,
+          salaryMin: salaryMin ? parseFloat(salaryMin) : null,
+          salaryMax: salaryMax ? parseFloat(salaryMax) : null,
+          currency, isRemote,
+          deadline: deadline ? new Date(deadline) : null,
+          categoryId,
+          status: jobStatus,
+        },
+        include: { company: true, category: true },
+      });
+      if (jobStatus === 'APPROVED') await notifyMatchingJobAlerts(tx, id);
+      return saved;
     });
 
     return res.json({ success: true, message: 'Job updated. Awaiting re-approval.', data: { job: updated } });
@@ -305,6 +323,7 @@ const updateJobStatus = async (req, res) => {
         },
         include: { company: true },
       });
+      if (status === 'APPROVED') await notifyMatchingJobAlerts(tx, id);
       await writeAudit(tx, req, {
         action: `JOB_${status}`,
         entityType: 'JOB',

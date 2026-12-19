@@ -14,6 +14,7 @@ const dashboardRoutes = require('./routes/dashboard.routes');
 const statsRoutes = require('./routes/stats.routes');
 const adminRoutes = require('./routes/admin.routes');
 const reportRoutes = require('./routes/report.routes');
+const seekerRoutes = require('./routes/seeker.routes');
 
 const app = express();
 
@@ -66,6 +67,7 @@ app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/stats', statsRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/reports', reportRoutes);
+app.use('/api/seeker', seekerRoutes);
 
 // 404 handler
 app.use((req, res) => {

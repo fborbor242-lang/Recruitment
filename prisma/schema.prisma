@@ -103,15 +103,26 @@ model User {
   updatedAt         DateTime  @updatedAt
 
   // Relations
-  jobSeekerProfile   JobSeekerProfile?
-  company            Company?
-  applications       Application[]
-  savedJobs          SavedJob[]
-  auditLogs          AuditLog[]
-  settingsUpdates    SystemSetting[]
-  jobReports         JobReport[]
-  reviewedJobReports JobReport[]       @relation("JobReportReviewer")
-  announcements      Announcement[]
+  jobSeekerProfile    JobSeekerProfile?
+  company             Company?
+  applications        Application[]
+  savedJobs           SavedJob[]
+  jobViews            JobView[]
+  educationRecords    EducationRecord[]
+  workExperiences     WorkExperience[]
+  certifications      Certification[]
+  seekerSkills        SeekerSkill[]
+  jobAlerts           JobAlert[]
+  notifications       Notification[]
+  sentMessages        Message[]                @relation("MessageSender")
+  receivedMessages    Message[]                @relation("MessageRecipient")
+  scheduledInterviews Interview[]              @relation("InterviewScheduler")
+  statusChanges       ApplicationStatusEvent[] @relation("ApplicationStatusActor")
+  auditLogs           AuditLog[]
+  settingsUpdates     SystemSetting[]
+  jobReports          JobReport[]
+  reviewedJobReports  JobReport[]              @relation("JobReportReviewer")
+  announcements       Announcement[]
 
   @@map("users")
 }
@@ -157,7 +168,8 @@ model JobCategory {
   updatedAt DateTime @updatedAt
 
   // Relations
-  jobs Job[]
+  jobs      Job[]
+  jobAlerts JobAlert[]
 
   @@map("job_categories")
 }
@@ -191,6 +203,7 @@ model Job {
   category     JobCategory   @relation(fields: [categoryId], references: [id])
   applications Application[]
   savedBy      SavedJob[]
+  viewRecords  JobView[]
   reports      JobReport[]
 
   @@map("jobs")
@@ -235,8 +248,11 @@ model Application {
   updatedAt DateTime @updatedAt
 
   // Relations
-  job  Job  @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  job           Job                      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  user          User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  statusHistory ApplicationStatusEvent[]
+  interviews    Interview[]
+  messages      Message[]
 
   // Prevent duplicate applications
   @@unique([jobId, userId])
@@ -255,6 +271,176 @@ model SavedJob {
   @@unique([userId, jobId])
   @@index([userId, createdAt])
   @@map("saved_jobs")
+}
+
+model JobView {
+  id           String   @id @default(uuid())
+  userId       String
+  jobId        String
+  viewCount    Int      @default(1)
+  lastViewedAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  job  Job  @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, jobId])
+  @@index([userId, lastViewedAt])
+  @@map("job_views")
+}
+
+model EducationRecord {
+  id             String    @id @default(uuid())
+  userId         String
+  institution    String
+  qualification  String
+  fieldOfStudy   String?
+  startDate      DateTime?
+  completionDate DateTime?
+  isCurrent      Boolean   @default(false)
+  details        String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, startDate])
+  @@map("education_records")
+}
+
+model WorkExperience {
+  id               String    @id @default(uuid())
+  userId           String
+  organization     String
+  jobTitle         String
+  startDate        DateTime?
+  endDate          DateTime?
+  isCurrent        Boolean   @default(false)
+  responsibilities String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, startDate])
+  @@map("work_experiences")
+}
+
+model Certification {
+  id                  String    @id @default(uuid())
+  userId              String
+  name                String
+  issuingOrganization String?
+  issuedAt            DateTime?
+  expiresAt           DateTime?
+  credentialUrl       String?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, issuedAt])
+  @@map("certifications")
+}
+
+model SeekerSkill {
+  id        String   @id @default(uuid())
+  userId    String
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, name])
+  @@index([userId])
+  @@map("seeker_skills")
+}
+
+model ApplicationStatusEvent {
+  id            String            @id @default(uuid())
+  applicationId String
+  changedById   String?
+  status        ApplicationStatus
+  createdAt     DateTime          @default(now())
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  changedBy   User?       @relation("ApplicationStatusActor", fields: [changedById], references: [id], onDelete: SetNull)
+
+  @@index([applicationId, createdAt])
+  @@map("application_status_events")
+}
+
+model Interview {
+  id             String   @id @default(uuid())
+  applicationId  String
+  scheduledById  String
+  scheduledAt    DateTime
+  location       String?
+  meetingUrl     String?
+  instructions   String?
+  status         String   @default("SCHEDULED")
+  seekerResponse String   @default("PENDING")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  scheduledBy User        @relation("InterviewScheduler", fields: [scheduledById], references: [id], onDelete: Restrict)
+
+  @@index([applicationId, scheduledAt])
+  @@map("interviews")
+}
+
+model Message {
+  id            String    @id @default(uuid())
+  applicationId String
+  senderId      String
+  recipientId   String
+  body          String
+  readAt        DateTime?
+  createdAt     DateTime  @default(now())
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  sender      User        @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  recipient   User        @relation("MessageRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId, createdAt])
+  @@index([recipientId, readAt])
+  @@map("messages")
+}
+
+model Notification {
+  id        String    @id @default(uuid())
+  userId    String
+  type      String
+  title     String
+  body      String
+  link      String?
+  dedupeKey String?   @unique
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
+  @@map("notifications")
+}
+
+model JobAlert {
+  id         String   @id @default(uuid())
+  userId     String
+  keyword    String?
+  location   String?
+  jobType    JobType?
+  categoryId String?
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user     User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category JobCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  @@index([userId, isActive])
+  @@map("job_alerts")
 }
 
 model AuditLog {

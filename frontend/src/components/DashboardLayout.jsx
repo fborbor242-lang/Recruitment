@@ -2,13 +2,32 @@ import React, { useEffect, useState } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Briefcase, LogOut, Menu, X } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
+import api from '../lib/axios'
 
-export default function DashboardLayout({ children, navItems, title }) {
+export default function DashboardLayout({ children, navItems = [], title }) {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [unreadNotifications, setUnreadNotifications] = useState(0)
+  const hasNotificationsNav = navItems.some((item) => item.to === '/seeker/notifications')
 
   const handleLogout = () => { logout(); navigate('/') }
+
+  useEffect(() => {
+    if (!hasNotificationsNav) return undefined
+    let active = true
+    const refreshUnreadCount = () => api.get('/seeker/notifications/unread-count')
+      .then(({ data }) => {
+        if (active) setUnreadNotifications(data.data.unreadCount)
+      })
+      .catch((error) => console.error('Failed to load unread notification badge:', error))
+    refreshUnreadCount()
+    window.addEventListener('seeker-notifications-updated', refreshUnreadCount)
+    return () => {
+      active = false
+      window.removeEventListener('seeker-notifications-updated', refreshUnreadCount)
+    }
+  }, [hasNotificationsNav])
 
   useEffect(() => {
     if (!sidebarOpen) return undefined
@@ -60,7 +79,13 @@ export default function DashboardLayout({ children, navItems, title }) {
                   }
                   onClick={() => setSidebarOpen(false)}
                 >
-                  <Icon className="w-4 h-4" /> {label}
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span className="min-w-0 flex-1 truncate">{label}</span>
+                  {to === '/seeker/notifications' && unreadNotifications > 0 && (
+                    <span className="rounded-full bg-primary-600 px-2 py-0.5 text-xs font-semibold text-white" aria-label={`${unreadNotifications} unread notifications`}>
+                      {unreadNotifications > 99 ? '99+' : unreadNotifications}
+                    </span>
+                  )}
                 </NavLink>
               </li>
             ))}
