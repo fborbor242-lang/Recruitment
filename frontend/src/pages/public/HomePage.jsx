@@ -6,6 +6,25 @@ import Footer from '../../components/Footer'
 import JobCard from '../../components/JobCard'
 import LoadingSpinner from '../../components/LoadingSpinner'
 import api from '../../lib/axios'
+import educationImage from '../../assets/category-education.jpg'
+import marketingImage from '../../assets/category-marketing.jpg'
+import financeImage from '../../assets/category-finance.jpg'
+import healthcareImage from '../../assets/category-healthcare.jpg'
+import designImage from '../../assets/category-design.jpg'
+import salesImage from '../../assets/category-sales.jpg'
+import technologyImage from '../../assets/category-technology.jpg'
+import engineeringImage from '../../assets/category-engineering.jpg'
+
+const categoryImages = {
+  education: educationImage,
+  marketing: marketingImage,
+  finance: financeImage,
+  healthcare: healthcareImage,
+  design: designImage,
+  sales: salesImage,
+  technology: technologyImage,
+  engineering: engineeringImage,
+}
 
 export default function HomePage() {
   const navigate = useNavigate()
@@ -46,8 +65,6 @@ export default function HomePage() {
     if (location) params.set('location', location)
     navigate(`/jobs?${params.toString()}`)
   }
-
-  const iconMap = { Monitor: '💻', TrendingUp: '📈', DollarSign: '💰', Heart: '❤️', BookOpen: '📚', Palette: '🎨', ShoppingCart: '🛒', Settings: '⚙️' }
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -129,11 +146,22 @@ export default function HomePage() {
                 <Link
                   key={cat.id}
                   to={`/jobs?category=${cat.slug}`}
-                  className="p-5 border border-gray-100 rounded-xl hover:border-primary-300 hover:shadow-sm transition-all group text-center"
+                  className="overflow-hidden border border-gray-100 rounded-xl hover:border-primary-300 hover:shadow-md transition-all group text-center"
                 >
-                  <div className="text-3xl mb-2">{iconMap[cat.iconName] || '💼'}</div>
-                  <h3 className="font-semibold text-gray-800 group-hover:text-primary-600 transition-colors">{cat.name}</h3>
-                  <p className="text-sm text-gray-500 mt-1">{cat._count?.jobs || 0} jobs</p>
+                  <div className="relative h-28 overflow-hidden bg-gray-100">
+                    <img
+                      src={categoryImages[cat.slug] || technologyImage}
+                      alt={`${cat.name} industry`}
+                      loading="lazy"
+                      decoding="async"
+                      className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent" />
+                  </div>
+                  <div className="p-4">
+                    <h3 className="font-semibold text-gray-800 group-hover:text-primary-600 transition-colors">{cat.name}</h3>
+                    <p className="text-sm text-gray-500 mt-1">{cat._count?.jobs || 0} jobs</p>
+                  </div>
                 </Link>
               ))}
             </div>
