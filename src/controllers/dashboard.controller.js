@@ -4,6 +4,31 @@ const prisma = require('../utils/prisma');
 const getSeekerDashboard = async (req, res) => {
   try {
     const userId = req.user.id;
+    const profile = req.user.jobSeekerProfile;
+    const now = new Date();
+    const skillTerms = (profile?.skills || '')
+      .split(',')
+      .map((skill) => skill.trim())
+      .filter(Boolean)
+      .slice(0, 5);
+    const recommendationMatches = [
+      ...(profile?.location ? [{ location: { contains: profile.location, mode: 'insensitive' } }] : []),
+      ...skillTerms.map((skill) => ({
+        OR: [
+          { title: { contains: skill, mode: 'insensitive' } },
+          { description: { contains: skill, mode: 'insensitive' } },
+          { requirements: { contains: skill, mode: 'insensitive' } },
+        ],
+      })),
+    ];
+    const profileCompletionItems = [
+      Boolean(profile?.headline?.trim()),
+      Boolean(profile?.bio?.trim()),
+      Boolean(profile?.phone?.trim()),
+      Boolean(profile?.location?.trim()),
+      Boolean(profile?.skills?.trim()),
+      Boolean(profile?.cvUrl),
+    ];
 
     const [
       totalApplications,
@@ -11,24 +36,53 @@ const getSeekerDashboard = async (req, res) => {
       shortlistedApplications,
       rejectedApplications,
       hiredApplications,
+      savedJobs,
       recentApplications,
-      profile,
+      recommendedJobs,
     ] = await Promise.all([
       prisma.application.count({ where: { userId } }),
-      prisma.application.count({ where: { userId, status: 'PENDING' } }),
+      prisma.application.count({ where: { userId, status: { in: ['PENDING', 'REVIEWED'] } } }),
       prisma.application.count({ where: { userId, status: 'SHORTLISTED' } }),
       prisma.application.count({ where: { userId, status: 'REJECTED' } }),
       prisma.application.count({ where: { userId, status: 'HIRED' } }),
+      prisma.savedJob.count({ where: { userId } }),
       prisma.application.findMany({
         where: { userId },
-        include: {
-          job: { include: { company: { select: { name: true, logoUrl: true } }, category: { select: { name: true } } } },
+        select: {
+          id: true,
+          status: true,
+          createdAt: true,
+          updatedAt: true,
+          job: {
+            select: {
+              id: true,
+              title: true,
+              company: { select: { name: true, logoUrl: true } },
+              category: { select: { name: true } },
+            },
+          },
         },
         orderBy: { createdAt: 'desc' },
         take: 5,
       }),
-      prisma.jobSeekerProfile.findUnique({ where: { userId } }),
+      prisma.job.findMany({
+        where: {
+          status: 'APPROVED',
+          OR: [{ deadline: null }, { deadline: { gte: now } }],
+          company: { isVerified: true, status: 'VERIFIED' },
+          ...(recommendationMatches.length > 0 && { AND: [{ OR: recommendationMatches }] }),
+        },
+        include: {
+          company: { select: { id: true, name: true, logoUrl: true, location: true } },
+          category: { select: { id: true, name: true, slug: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 4,
+      }),
     ]);
+    const profileCompletion = Math.round(
+      (profileCompletionItems.filter(Boolean).length / profileCompletionItems.length) * 100
+    );
 
     return res.json({
       success: true,
@@ -39,9 +93,12 @@ const getSeekerDashboard = async (req, res) => {
           shortlistedApplications,
           rejectedApplications,
           hiredApplications,
-          profileComplete: !!(profile?.headline && profile?.skills && profile?.cvUrl),
+          savedJobs,
+          profileCompletion,
+          profileComplete: profileCompletion === 100,
         },
         recentApplications,
+        recommendedJobs,
       },
     });
   } catch (error) {

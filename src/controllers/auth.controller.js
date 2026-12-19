@@ -16,11 +16,33 @@ const authenticatedUserInclude = {
 // POST /api/auth/register
 const register = async (req, res) => {
   try {
-    const { email, password, firstName, lastName, role } = req.body;
+    const {
+      email,
+      password,
+      confirmPassword,
+      firstName,
+      lastName,
+      role,
+      phone,
+      country,
+      termsAccepted,
+      privacyAccepted,
+    } = req.body;
 
     // Only allow EMPLOYER and JOB_SEEKER registration (ADMIN created separately)
     const allowedRoles = ['EMPLOYER', 'JOB_SEEKER'];
     const userRole = allowedRoles.includes(role) ? role : 'JOB_SEEKER';
+    if (password !== confirmPassword) {
+      return res.status(400).json({ success: false, message: 'Passwords do not match.' });
+    }
+    if (userRole === 'JOB_SEEKER'
+      && (!String(phone || '').trim() || !String(country || '').trim()
+        || termsAccepted !== true || privacyAccepted !== true)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Phone, country, and acceptance of the Terms and Privacy Policy are required.',
+      });
+    }
 
     // Check existing user
     const existing = await prisma.user.findUnique({ where: { email } });
@@ -38,7 +60,11 @@ const register = async (req, res) => {
         lastName,
         role: userRole,
         ...(userRole === 'JOB_SEEKER' && {
-          jobSeekerProfile: { create: {} },
+          termsAcceptedAt: new Date(),
+          privacyAcceptedAt: new Date(),
+        }),
+        ...(userRole === 'JOB_SEEKER' && {
+          jobSeekerProfile: { create: { phone: String(phone).trim(), country: String(country).trim() } },
         }),
       },
       include: { company: true, jobSeekerProfile: true },

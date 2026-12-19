@@ -51,9 +51,21 @@ const getMyApplications = async (req, res) => {
   try {
     const applications = await prisma.application.findMany({
       where: { userId: req.user.id },
-      include: {
+      select: {
+        id: true,
+        jobId: true,
+        coverLetter: true,
+        status: true,
+        withdrawnAt: true,
+        createdAt: true,
+        updatedAt: true,
         job: {
-          include: {
+          select: {
+            id: true,
+            title: true,
+            location: true,
+            jobType: true,
+            deadline: true,
             company: { select: { name: true, logoUrl: true, location: true } },
             category: { select: { name: true } },
           },
@@ -65,6 +77,45 @@ const getMyApplications = async (req, res) => {
     return res.json({ success: true, data: { applications } });
   } catch (error) {
     return res.status(500).json({ success: false, message: 'Failed to fetch applications.' });
+  }
+};
+
+// PATCH /api/applications/:id/withdraw (job seeker)
+const withdrawApplication = async (req, res) => {
+  try {
+    const result = await prisma.application.updateMany({
+      where: {
+        id: req.params.id,
+        userId: req.user.id,
+        status: { in: ['PENDING', 'REVIEWED'] },
+      },
+      data: { status: 'WITHDRAWN', withdrawnAt: new Date() },
+    });
+
+    if (!result.count) {
+      const application = await prisma.application.findFirst({
+        where: { id: req.params.id, userId: req.user.id },
+        select: { id: true, status: true },
+      });
+      if (!application) return res.status(404).json({ success: false, message: 'Application not found.' });
+      return res.status(409).json({
+        success: false,
+        message: 'This application can no longer be withdrawn.',
+      });
+    }
+
+    const application = await prisma.application.findUnique({
+      where: { id: req.params.id },
+      select: { id: true, status: true, withdrawnAt: true },
+    });
+    return res.json({
+      success: true,
+      message: 'Application withdrawn.',
+      data: { application },
+    });
+  } catch (error) {
+    console.error('Withdraw application error:', error);
+    return res.status(500).json({ success: false, message: 'Failed to withdraw application.' });
   }
 };
 
@@ -205,4 +256,11 @@ const updateApplicationStatus = async (req, res) => {
   }
 };
 
-module.exports = { applyForJob, getMyApplications, getJobApplications, getAdminApplications, updateApplicationStatus };
+module.exports = {
+  applyForJob,
+  getMyApplications,
+  withdrawApplication,
+  getJobApplications,
+  getAdminApplications,
+  updateApplicationStatus,
+};

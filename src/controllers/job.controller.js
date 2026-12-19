@@ -129,7 +129,7 @@ const getJobById = async (req, res) => {
         company: { isVerified: true, status: 'VERIFIED' },
       },
       include: {
-        company: { select: { id: true, name: true, logoUrl: true, location: true, industry: true, website: true, description: true } },
+        company: { select: { id: true, name: true, logoUrl: true, location: true, industry: true, website: true, description: true, isVerified: true } },
         category: true,
         _count: { select: { applications: true } },
       },

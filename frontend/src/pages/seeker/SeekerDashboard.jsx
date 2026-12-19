@@ -1,39 +1,55 @@
 import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { LayoutDashboard, User, FileText, Search, Briefcase, Clock, CheckCircle, XCircle, Star } from 'lucide-react'
+import { Briefcase, Clock, CheckCircle, Star, Bookmark, XCircle } from 'lucide-react'
 import DashboardLayout from '../../components/DashboardLayout'
 import StatusBadge from '../../components/StatusBadge'
 import LoadingSpinner from '../../components/LoadingSpinner'
+import JobCard from '../../components/JobCard'
+import { useAuth } from '../../contexts/AuthContext'
 import api from '../../lib/axios'
-
-const navItems = [
-  { to: '/seeker', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/seeker/profile', label: 'My Profile', icon: User },
-  { to: '/seeker/applications', label: 'My Applications', icon: FileText },
-  { to: '/seeker/jobs', label: 'Browse Jobs', icon: Search },
-]
+import { seekerNav } from './seekerNav'
 
 export default function SeekerDashboard() {
+  const { user } = useAuth()
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
 
   useEffect(() => {
-    api.get('/dashboard/seeker').then((res) => setData(res.data.data)).finally(() => setLoading(false))
+    api.get('/dashboard/seeker')
+      .then((res) => setData(res.data.data))
+      .catch((err) => setError(err.response?.data?.message || 'Failed to load dashboard data.'))
+      .finally(() => setLoading(false))
   }, [])
 
-  if (loading) return <DashboardLayout navItems={navItems} title="Dashboard"><div className="flex justify-center py-20"><LoadingSpinner /></div></DashboardLayout>
+  if (loading) return <DashboardLayout navItems={seekerNav} title="Dashboard"><div className="flex justify-center py-20"><LoadingSpinner /></div></DashboardLayout>
 
   const stats = data?.stats || {}
 
   return (
-    <DashboardLayout navItems={navItems} title="Job Seeker Dashboard">
+    <DashboardLayout navItems={seekerNav} title="Job Seeker Dashboard">
+      {error && <p role="alert" className="mb-5 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
+      <section className="mb-6 flex flex-col gap-4 rounded-2xl bg-gradient-to-r from-primary-800 to-primary-900 p-6 text-white sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="text-sm text-primary-100">Your career workspace</p>
+          <h2 className="mt-1 text-2xl font-bold">Welcome back, {user?.firstName || 'Job Seeker'}</h2>
+          <p className="mt-1 text-sm text-primary-100">Track applications and discover your next opportunity.</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link to="/seeker/jobs" className="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-primary-800 transition-colors hover:bg-primary-50">Find jobs</Link>
+          <Link to="/seeker/profile" className="rounded-lg border border-white/40 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-white/10">Update profile</Link>
+        </div>
+      </section>
+
       {/* Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+      <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
         {[
-          { label: 'Total Applied', value: stats.totalApplications || 0, icon: Briefcase, color: 'bg-blue-50 text-blue-600' },
-          { label: 'Pending', value: stats.pendingApplications || 0, icon: Clock, color: 'bg-yellow-50 text-yellow-600' },
-          { label: 'Shortlisted', value: stats.shortlistedApplications || 0, icon: Star, color: 'bg-purple-50 text-purple-600' },
-          { label: 'Hired', value: stats.hiredApplications || 0, icon: CheckCircle, color: 'bg-green-50 text-green-600' },
+          { label: 'Applications', value: stats.totalApplications || 0, icon: Briefcase, color: 'bg-primary-50 text-primary-700' },
+          { label: 'In review', value: stats.pendingApplications || 0, icon: Clock, color: 'bg-amber-50 text-amber-700' },
+          { label: 'Shortlisted', value: stats.shortlistedApplications || 0, icon: Star, color: 'bg-violet-50 text-violet-700' },
+          { label: 'Successful offers', value: stats.hiredApplications || 0, icon: CheckCircle, color: 'bg-green-50 text-green-700' },
+          { label: 'Not selected', value: stats.rejectedApplications || 0, icon: XCircle, color: 'bg-red-50 text-red-700' },
+          { label: 'Saved jobs', value: stats.savedJobs || 0, icon: Bookmark, color: 'bg-cyan-50 text-cyan-800' },
         ].map(({ label, value, icon: Icon, color }) => (
           <div key={label} className="card">
             <div className="flex items-center gap-3">
@@ -49,14 +65,37 @@ export default function SeekerDashboard() {
 
       {/* Profile completion warning */}
       {!stats.profileComplete && (
-        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-6 flex items-center justify-between">
+        <div className="mb-6 rounded-xl border border-primary-100 bg-white p-4 shadow-sm">
           <div>
-            <p className="font-medium text-amber-800">Complete your profile</p>
-            <p className="text-sm text-amber-600">Add your headline, skills, and upload a CV to get more visibility.</p>
+            <div className="flex items-center justify-between gap-3">
+              <p className="font-medium text-gray-900">Profile completion</p>
+              <span className="text-sm font-semibold text-primary-700">{stats.profileCompletion || 0}%</span>
+            </div>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-gray-100">
+              <div className="h-full rounded-full bg-primary-500 transition-all" style={{ width: `${stats.profileCompletion || 0}%` }} />
+            </div>
+            <p className="mt-2 text-sm text-gray-500">Add your headline, skills, and CV to help institutions understand your experience.</p>
           </div>
-          <Link to="/seeker/profile" className="text-sm bg-amber-600 text-white px-4 py-2 rounded-lg hover:bg-amber-700">Complete Profile</Link>
+          <Link to="/seeker/profile" className="mt-3 inline-flex text-sm font-semibold text-primary-700 hover:underline">Complete profile</Link>
         </div>
       )}
+
+      <section className="mb-6">
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold text-gray-900">Recommended vacancies</h2>
+            <p className="mt-1 text-sm text-gray-500">Active opportunities from verified institutions.</p>
+          </div>
+          <Link to="/seeker/jobs" className="text-sm font-medium text-primary-700 hover:underline">View all jobs</Link>
+        </div>
+        {data?.recommendedJobs?.length ? (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+            {data.recommendedJobs.map((job) => <JobCard key={job.id} job={job} />)}
+          </div>
+        ) : (
+          <div className="card py-8 text-center text-sm text-gray-500">No active vacancies match your profile yet. Update your skills and location or browse all jobs.</div>
+        )}
+      </section>
 
       {/* Recent Applications */}
       <div className="card">
@@ -67,7 +106,7 @@ export default function SeekerDashboard() {
         {data?.recentApplications?.length === 0 ? (
           <div className="text-center py-8 text-gray-400">
             <p>No applications yet.</p>
-            <Link to="/jobs" className="text-primary-600 hover:underline text-sm mt-1 block">Browse jobs</Link>
+            <Link to="/seeker/jobs" className="text-primary-700 hover:underline text-sm mt-1 block">Browse jobs</Link>
           </div>
         ) : (
           <div className="overflow-x-auto">

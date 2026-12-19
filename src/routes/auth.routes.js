@@ -9,7 +9,8 @@ router.post(
   '/register',
   [
     body('email').isEmail().normalizeEmail().withMessage('Valid email required'),
-    body('password').isLength({ min: 6 }).withMessage('Password must be at least 6 characters'),
+    body('password').isLength({ min: 8 }).withMessage('Password must be at least 8 characters'),
+    body('confirmPassword').custom((value, { req }) => value === req.body.password).withMessage('Passwords do not match'),
     body('firstName').trim().notEmpty().withMessage('First name required'),
     body('lastName').trim().notEmpty().withMessage('Last name required'),
     body('role').optional().isIn(['EMPLOYER', 'JOB_SEEKER']).withMessage('Invalid role'),

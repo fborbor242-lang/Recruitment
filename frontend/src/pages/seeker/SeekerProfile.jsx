@@ -1,20 +1,18 @@
 import React, { useState, useEffect } from 'react'
-import { LayoutDashboard, User, FileText, Search, Upload, CheckCircle } from 'lucide-react'
+import { useLocation } from 'react-router-dom'
+import { Upload, CheckCircle, Download, Trash2 } from 'lucide-react'
 import DashboardLayout from '../../components/DashboardLayout'
 import LoadingSpinner from '../../components/LoadingSpinner'
 import { useAuth } from '../../contexts/AuthContext'
 import api from '../../lib/axios'
-
-const navItems = [
-  { to: '/seeker', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/seeker/profile', label: 'My Profile', icon: User },
-  { to: '/seeker/applications', label: 'My Applications', icon: FileText },
-  { to: '/seeker/jobs', label: 'Browse Jobs', icon: Search },
-]
+import { seekerNav } from './seekerNav'
 
 export default function SeekerProfile() {
   const { user, refreshUser } = useAuth()
-  const [profile, setProfile] = useState({ headline: '', bio: '', phone: '', location: '', website: '', linkedIn: '', skills: '', experience: 0, isAvailable: true })
+  const { pathname } = useLocation()
+  const cvOnly = pathname === '/seeker/cv'
+  const pageTitle = cvOnly ? 'My CV' : 'My Profile'
+  const [profile, setProfile] = useState({ headline: '', bio: '', phone: '', country: '', location: '', website: '', linkedIn: '', skills: '', experience: 0, isAvailable: true })
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
@@ -48,7 +46,7 @@ export default function SeekerProfile() {
     const formData = new FormData()
     formData.append('cv', cvFile)
     try {
-      const res = await api.post('/users/cv', formData, { headers: { 'Content-Type': 'multipart/form-data' } })
+      await api.post('/users/cv', formData, { headers: { 'Content-Type': 'multipart/form-data' } })
       await refreshUser()
       setMessage({ type: 'success', text: 'CV uploaded successfully!' })
       setCvFile(null)
@@ -62,11 +60,40 @@ export default function SeekerProfile() {
     }
   }
 
-  if (loading) return <DashboardLayout navItems={navItems} title="My Profile"><div className="flex justify-center py-20"><LoadingSpinner /></div></DashboardLayout>
+  const handleCvDownload = async () => {
+    try {
+      const response = await api.get('/users/me/cv', { responseType: 'blob' })
+      const downloadUrl = URL.createObjectURL(response.data)
+      const link = document.createElement('a')
+      link.href = downloadUrl
+      link.download = profile.cvFileName || 'my-cv'
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000)
+    } catch (err) {
+      setMessage({ type: 'error', text: err.response?.data?.message || 'Failed to download CV.' })
+    }
+  }
+
+  const handleCvDelete = async () => {
+    if (!window.confirm('Delete your uploaded CV? You can upload another one at any time.')) return
+    try {
+      await api.delete('/users/me/cv')
+      const profileRes = await api.get('/users/profile')
+      if (profileRes.data.data.profile) setProfile(profileRes.data.data.profile)
+      await refreshUser()
+      setMessage({ type: 'success', text: 'CV deleted.' })
+    } catch (err) {
+      setMessage({ type: 'error', text: err.response?.data?.message || 'Failed to delete CV.' })
+    }
+  }
+
+  if (loading) return <DashboardLayout navItems={seekerNav} title={pageTitle}><div className="flex justify-center py-20"><LoadingSpinner /></div></DashboardLayout>
 
   return (
-    <DashboardLayout navItems={navItems} title="My Profile">
-      <div className="max-w-2xl">
+    <DashboardLayout navItems={seekerNav} title={pageTitle}>
+      <div className={cvOnly ? 'max-w-3xl' : 'max-w-2xl'}>
         {message && (
           <div className={`mb-4 p-3 rounded-lg text-sm ${message.type === 'success' ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>
             {message.text}
@@ -74,7 +101,7 @@ export default function SeekerProfile() {
         )}
 
         {/* CV Upload Section */}
-        <div className="card mb-6">
+        <div id="cv" className="card mb-6">
           <h2 className="text-lg font-semibold mb-4">CV / Resume</h2>
           {profile.cvUrl ? (
             <div className="flex items-center justify-between p-3 bg-green-50 rounded-lg mb-4">
@@ -82,8 +109,14 @@ export default function SeekerProfile() {
                 <CheckCircle className="w-5 h-5 text-green-600" />
                 <span className="text-sm font-medium text-green-800">{profile.cvFileName || 'CV uploaded'}</span>
               </div>
-              <a href={`${import.meta.env.VITE_API_URL?.replace('/api', '')}${profile.cvUrl}`} target="_blank" rel="noreferrer"
-                className="text-sm text-primary-600 hover:underline">View CV</a>
+              <div className="flex items-center gap-3">
+                <button type="button" onClick={handleCvDownload} className="inline-flex items-center gap-1 text-sm font-medium text-primary-700 hover:underline">
+                  <Download className="h-4 w-4" /> Download
+                </button>
+                <button type="button" onClick={handleCvDelete} className="inline-flex items-center gap-1 text-sm font-medium text-red-600 hover:text-red-700">
+                  <Trash2 className="h-4 w-4" /> Delete
+                </button>
+              </div>
             </div>
           ) : (
             <p className="text-sm text-gray-500 mb-4">No CV uploaded yet. Upload a PDF to allow employers to download it.</p>
@@ -91,10 +124,10 @@ export default function SeekerProfile() {
 
           <div className="flex items-center gap-3">
             <label className="cursor-pointer flex-1">
-              <input type="file" accept=".pdf" className="hidden" onChange={(e) => setCvFile(e.target.files[0])} />
+              <input type="file" accept=".pdf,.doc,.docx" className="hidden" onChange={(e) => setCvFile(e.target.files[0] || null)} />
               <div className={`border-2 border-dashed rounded-lg p-4 text-center hover:border-primary-400 transition-colors ${cvFile ? 'border-primary-400 bg-primary-50' : 'border-gray-300'}`}>
                 <Upload className="w-6 h-6 mx-auto mb-1 text-gray-400" />
-                <span className="text-sm text-gray-500">{cvFile ? cvFile.name : 'Click to select PDF (max 5MB)'}</span>
+                <span className="text-sm text-gray-500">{cvFile ? cvFile.name : 'Choose PDF, DOC, or DOCX (max 5MB)'}</span>
               </div>
             </label>
             {cvFile && (
@@ -106,7 +139,7 @@ export default function SeekerProfile() {
         </div>
 
         {/* Profile Form */}
-        <div className="card">
+        {!cvOnly && <div className="card">
           <h2 className="text-lg font-semibold mb-4">Profile Information</h2>
           <form onSubmit={handleSave} className="space-y-4">
             <div className="grid grid-cols-2 gap-3">
@@ -137,9 +170,13 @@ export default function SeekerProfile() {
                 <input type="tel" value={profile.phone || ''} onChange={(e) => setProfile({ ...profile, phone: e.target.value })} className="input-field" />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Location</label>
-                <input type="text" value={profile.location || ''} onChange={(e) => setProfile({ ...profile, location: e.target.value })} className="input-field" placeholder="City, Country" />
+                <label className="block text-sm font-medium text-gray-700 mb-1">Country</label>
+                <input type="text" value={profile.country || ''} onChange={(e) => setProfile({ ...profile, country: e.target.value })} className="input-field" />
               </div>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">City or Region</label>
+              <input type="text" value={profile.location || ''} onChange={(e) => setProfile({ ...profile, location: e.target.value })} className="input-field" placeholder="City, Country" />
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Skills <span className="text-gray-400 font-normal">(comma-separated)</span></label>
@@ -148,7 +185,7 @@ export default function SeekerProfile() {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Experience (years)</label>
-                <input type="number" min={0} max={50} value={profile.experience || 0} onChange={(e) => setProfile({ ...profile, experience: parseInt(e.target.value) })} className="input-field" />
+                <input type="number" min={0} max={60} value={profile.experience || 0} onChange={(e) => setProfile({ ...profile, experience: Number.parseInt(e.target.value, 10) || 0 })} className="input-field" />
               </div>
               <div className="flex items-center pt-6">
                 <label className="flex items-center gap-2 cursor-pointer">
@@ -163,7 +200,7 @@ export default function SeekerProfile() {
             </div>
             <button type="submit" disabled={saving} className="btn-primary">{saving ? 'Saving...' : 'Save Profile'}</button>
           </form>
-        </div>
+        </div>}
       </div>
     </DashboardLayout>
   )

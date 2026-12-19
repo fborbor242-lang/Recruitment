@@ -7,6 +7,7 @@ const statusConfig = {
   SHORTLISTED: { label: 'Shortlisted', classes: 'bg-purple-100 text-purple-700' },
   REJECTED:    { label: 'Rejected',    classes: 'bg-red-100 text-red-700' },
   HIRED:       { label: 'Hired',       classes: 'bg-green-100 text-green-700' },
+  WITHDRAWN:   { label: 'Withdrawn',   classes: 'bg-gray-100 text-gray-600' },
   // Job statuses
   PENDING_VERIFICATION: { label: 'Pending verification', classes: 'bg-amber-100 text-amber-700' },
   VERIFIED:    { label: 'Verified',    classes: 'bg-green-100 text-green-700' },

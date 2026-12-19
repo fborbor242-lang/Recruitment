@@ -37,6 +37,7 @@ enum ApplicationStatus {
   SHORTLISTED
   REJECTED
   HIRED
+  WITHDRAWN
 }
 
 enum JobReportStatus {
@@ -89,20 +90,23 @@ enum JobType {
 }
 
 model User {
-  id        String   @id @default(uuid())
-  email     String   @unique
-  password  String
-  firstName String
-  lastName  String
-  role      Role     @default(JOB_SEEKER)
-  isActive  Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id                String    @id @default(uuid())
+  email             String    @unique
+  password          String
+  firstName         String
+  lastName          String
+  role              Role      @default(JOB_SEEKER)
+  isActive          Boolean   @default(true)
+  termsAcceptedAt   DateTime?
+  privacyAcceptedAt DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
   // Relations
   jobSeekerProfile   JobSeekerProfile?
   company            Company?
   applications       Application[]
+  savedJobs          SavedJob[]
   auditLogs          AuditLog[]
   settingsUpdates    SystemSetting[]
   jobReports         JobReport[]
@@ -133,10 +137,10 @@ model Company {
   updatedAt DateTime @updatedAt
 
   // Relations
-  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
-  jobs Job[]
+  user          User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobs          Job[]
   subscriptions InstitutionSubscription[]
-  payments Payment[]
+  payments      Payment[]
 
   @@map("companies")
 }
@@ -186,6 +190,7 @@ model Job {
   company      Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
   category     JobCategory   @relation(fields: [categoryId], references: [id])
   applications Application[]
+  savedBy      SavedJob[]
   reports      JobReport[]
 
   @@map("jobs")
@@ -197,6 +202,7 @@ model JobSeekerProfile {
   headline    String?
   bio         String?
   phone       String?
+  country     String?
   location    String?
   website     String?
   linkedIn    String?
@@ -223,6 +229,7 @@ model Application {
   coverLetter String?
   status      ApplicationStatus @default(PENDING)
   notes       String? // employer notes
+  withdrawnAt DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -234,6 +241,20 @@ model Application {
   // Prevent duplicate applications
   @@unique([jobId, userId])
   @@map("applications")
+}
+
+model SavedJob {
+  id        String   @id @default(uuid())
+  userId    String
+  jobId     String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  job  Job  @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, jobId])
+  @@index([userId, createdAt])
+  @@map("saved_jobs")
 }
 
 model AuditLog {
@@ -280,8 +301,8 @@ model JobReport {
   createdAt     DateTime        @default(now())
   updatedAt     DateTime        @updatedAt
 
-  job      Job             @relation(fields: [jobId], references: [id], onDelete: Restrict)
-  reporter User            @relation(fields: [reporterId], references: [id], onDelete: Restrict)
+  job      Job   @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  reporter User  @relation(fields: [reporterId], references: [id], onDelete: Restrict)
   reviewer User? @relation("JobReportReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
 
   @@index([status, createdAt])
@@ -308,17 +329,17 @@ model Location {
 }
 
 model SubscriptionPlan {
-  id                 String   @id @default(uuid())
-  name               String   @unique
-  description        String?
-  price              Float    @default(0)
-  currency           String   @default("USD")
-  jobPostingLimit    Int      @default(0)
-  vacancyDurationDays Int     @default(30)
-  featuredVacancies  Int      @default(0)
-  isActive           Boolean  @default(true)
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+  id                  String   @id @default(uuid())
+  name                String   @unique
+  description         String?
+  price               Float    @default(0)
+  currency            String   @default("USD")
+  jobPostingLimit     Int      @default(0)
+  vacancyDurationDays Int      @default(30)
+  featuredVacancies   Int      @default(0)
+  isActive            Boolean  @default(true)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
 
   subscriptions InstitutionSubscription[]
   payments      Payment[]
@@ -336,8 +357,8 @@ model InstitutionSubscription {
   createdAt DateTime           @default(now())
   updatedAt DateTime           @updatedAt
 
-  company Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  plan    SubscriptionPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+  company  Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  plan     SubscriptionPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
   payments Payment[]
 
   @@index([companyId, status])
@@ -346,22 +367,22 @@ model InstitutionSubscription {
 }
 
 model Payment {
-  id              String        @id @default(uuid())
-  companyId       String
-  subscriptionId  String?
-  planId          String?
-  amount          Float
-  currency        String        @default("USD")
-  status          PaymentStatus @default(PENDING)
-  transactionRef  String?       @unique
-  provider        String?
-  failureReason   String?
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
+  id             String        @id @default(uuid())
+  companyId      String
+  subscriptionId String?
+  planId         String?
+  amount         Float
+  currency       String        @default("USD")
+  status         PaymentStatus @default(PENDING)
+  transactionRef String?       @unique
+  provider       String?
+  failureReason  String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
 
-  company      Company                   @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  subscription InstitutionSubscription?  @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
-  plan         SubscriptionPlan?         @relation(fields: [planId], references: [id], onDelete: SetNull)
+  company      Company                  @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  subscription InstitutionSubscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  plan         SubscriptionPlan?        @relation(fields: [planId], references: [id], onDelete: SetNull)
 
   @@index([companyId, status])
   @@index([createdAt])
@@ -369,16 +390,16 @@ model Payment {
 }
 
 model Announcement {
-  id          String                @id @default(uuid())
+  id          String               @id @default(uuid())
   title       String
   body        String
-  audience    AnnouncementAudience  @default(ALL)
-  isActive    Boolean               @default(true)
+  audience    AnnouncementAudience @default(ALL)
+  isActive    Boolean              @default(true)
   publishedAt DateTime?
   expiresAt   DateTime?
   createdById String
-  createdAt   DateTime              @default(now())
-  updatedAt   DateTime              @updatedAt
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
 
   createdBy User @relation(fields: [createdById], references: [id], onDelete: Restrict)
 

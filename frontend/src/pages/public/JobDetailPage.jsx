@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
-import { useParams, Link, useNavigate } from 'react-router-dom'
-import { MapPin, Briefcase, DollarSign, Calendar, Building2, ArrowLeft, ExternalLink, Flag } from 'lucide-react'
+import { useParams, Link, useNavigate, useLocation } from 'react-router-dom'
+import { MapPin, Briefcase, DollarSign, Calendar, Building2, ArrowLeft, ExternalLink, Flag, Bookmark, BadgeCheck } from 'lucide-react'
 import Navbar from '../../components/Navbar'
 import Footer from '../../components/Footer'
 import LoadingSpinner from '../../components/LoadingSpinner'
@@ -11,6 +11,7 @@ import api from '../../lib/axios'
 export default function JobDetailPage() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const location = useLocation()
   const { user } = useAuth()
   const [job, setJob] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -18,6 +19,8 @@ export default function JobDetailPage() {
   const [coverLetter, setCoverLetter] = useState('')
   const [showApplyForm, setShowApplyForm] = useState(false)
   const [alreadyApplied, setAlreadyApplied] = useState(false)
+  const [isSaved, setIsSaved] = useState(false)
+  const [savingJob, setSavingJob] = useState(false)
   const [showReportForm, setShowReportForm] = useState(false)
   const [report, setReport] = useState({ reason: 'MISLEADING', details: '' })
   const [reporting, setReporting] = useState(false)
@@ -35,9 +38,31 @@ export default function JobDetailPage() {
       api.get('/applications/my').then((res) => {
         const applied = res.data.data.applications.some((a) => a.job.id === id)
         setAlreadyApplied(applied)
-      }).catch(() => {})
+      }).catch((err) => setMessage({ type: 'error', text: err.response?.data?.message || 'Failed to check your application status.' }))
+      api.get('/users/saved-jobs').then((res) => {
+        setIsSaved(res.data.data.savedJobs.some((savedJob) => savedJob.jobId === id))
+      }).catch((err) => setMessage({ type: 'error', text: err.response?.data?.message || 'Failed to check saved jobs.' }))
     }
   }, [user, id])
+
+  const toggleSavedJob = async () => {
+    setSavingJob(true)
+    try {
+      if (isSaved) {
+        await api.delete(`/users/saved-jobs/${id}`)
+        setIsSaved(false)
+        setMessage({ type: 'success', text: 'Vacancy removed from saved jobs.' })
+      } else {
+        await api.post(`/users/saved-jobs/${id}`)
+        setIsSaved(true)
+        setMessage({ type: 'success', text: 'Vacancy saved.' })
+      }
+    } catch (err) {
+      setMessage({ type: 'error', text: err.response?.data?.message || 'Failed to update saved jobs.' })
+    } finally {
+      setSavingJob(false)
+    }
+  }
 
   const handleApply = async (e) => {
     e.preventDefault()
@@ -100,7 +125,10 @@ export default function JobDetailPage() {
                 </div>
                 <div>
                   <h1 className="text-2xl font-bold text-gray-900">{job.title}</h1>
-                  <p className="text-primary-600 font-medium mt-1">{job.company?.name}</p>
+                  <p className="mt-1 flex items-center gap-1.5 font-medium text-primary-700">
+                    {job.company?.name}
+                    {job.company?.isVerified && <span className="inline-flex items-center gap-1 rounded-full bg-primary-50 px-2 py-0.5 text-xs text-primary-800"><BadgeCheck className="h-3.5 w-3.5" />Verified</span>}
+                  </p>
                   <div className="flex flex-wrap gap-3 mt-2 text-sm text-gray-500">
                     <span className="flex items-center gap-1"><MapPin className="w-4 h-4" /> {job.location}</span>
                     <span className="flex items-center gap-1"><DollarSign className="w-4 h-4" /> {salary}</span>
@@ -169,20 +197,31 @@ export default function JobDetailPage() {
               {!user ? (
                 <>
                   <p className="text-sm text-gray-500 mb-3">Login to apply for this job</p>
-                  <Link to="/login" className="btn-primary w-full block">Login to Apply</Link>
+                  <Link to="/login" state={{ from: location.pathname }} className="btn-primary w-full block">Login to Apply</Link>
                 </>
               ) : user.role === 'JOB_SEEKER' ? (
-                alreadyApplied ? (
-                  <div className="text-center">
-                    <div className="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-2">
-                      <Briefcase className="w-6 h-6 text-green-600" />
+                <>
+                  {alreadyApplied ? (
+                    <div className="text-center">
+                      <div className="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-2">
+                        <Briefcase className="w-6 h-6 text-green-600" />
+                      </div>
+                      <p className="text-green-700 font-medium">Already Applied</p>
+                      <Link to="/seeker/applications" className="text-sm text-primary-600 hover:underline mt-1 block">View your applications</Link>
                     </div>
-                    <p className="text-green-700 font-medium">Already Applied</p>
-                    <Link to="/seeker/applications" className="text-sm text-primary-600 hover:underline mt-1 block">View your applications</Link>
-                  </div>
-                ) : (
-                  <button onClick={() => setShowApplyForm(true)} className="btn-primary w-full">Apply Now</button>
-                )
+                  ) : (
+                    <button onClick={() => setShowApplyForm(true)} className="btn-primary w-full">Apply Now</button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={toggleSavedJob}
+                    disabled={savingJob}
+                    className="btn-secondary mt-2 inline-flex w-full items-center justify-center gap-2"
+                  >
+                    <Bookmark className={`h-4 w-4 ${isSaved ? 'fill-current' : ''}`} />
+                    {savingJob ? 'Saving…' : isSaved ? 'Remove saved job' : 'Save job'}
+                  </button>
+                </>
               ) : (
                 <p className="text-sm text-gray-400">Only job seekers can apply</p>
               )}

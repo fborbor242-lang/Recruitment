@@ -20,6 +20,7 @@ export default function EmployerApplicants() {
   const [applications, setApplications] = useState([])
   const [loading, setLoading] = useState(true)
   const [updating, setUpdating] = useState(null)
+  const [downloadingCV, setDownloadingCV] = useState(null)
 
   useEffect(() => {
     api.get(`/applications/job/${jobId}`).then((res) => setApplications(res.data.data.applications)).finally(() => setLoading(false))
@@ -34,6 +35,25 @@ export default function EmployerApplicants() {
       alert(err.response?.data?.message || 'Failed to update status.')
     } finally {
       setUpdating(null)
+    }
+
+    const downloadCV = async (userId, fileName) => {
+      setDownloadingCV(userId)
+      try {
+        const response = await api.get(`/users/${userId}/cv`, { responseType: 'blob' })
+        const downloadUrl = URL.createObjectURL(response.data)
+        const link = document.createElement('a')
+        link.href = downloadUrl
+        link.download = fileName || 'candidate-cv'
+        document.body.appendChild(link)
+        link.click()
+        link.remove()
+        URL.revokeObjectURL(downloadUrl)
+      } catch (err) {
+        alert(err.response?.data?.message || 'Failed to download CV.')
+      } finally {
+        setDownloadingCV(null)
+      }
     }
   }
 
@@ -88,11 +108,15 @@ export default function EmployerApplicants() {
 
                     {/* CV download */}
                     {app.user?.jobSeekerProfile?.cvUrl && (
-                      <a href={`${import.meta.env.VITE_API_URL?.replace('/api', '')}${app.user.jobSeekerProfile.cvUrl}`}
-                        target="_blank" rel="noreferrer"
-                        className="flex items-center gap-1 text-xs text-primary-600 hover:underline">
-                        <Download className="w-3.5 h-3.5" /> Download CV
-                      </a>
+                      <button
+                        type="button"
+                        onClick={() => downloadCV(app.user.id, app.user.jobSeekerProfile.cvFileName)}
+                        disabled={downloadingCV === app.user.id}
+                        className="flex items-center gap-1 text-xs text-primary-700 hover:underline disabled:opacity-50"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        {downloadingCV === app.user.id ? 'Downloading…' : 'Download CV'}
+                      </button>
                     )}
 
                     {/* Status update */}

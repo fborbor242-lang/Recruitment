@@ -1,16 +1,18 @@
 import React, { useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Briefcase, Eye, EyeOff } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
 
 export default function RegisterPage() {
   const navigate = useNavigate()
+  const location = useLocation()
   const [searchParams] = useSearchParams()
   const { register } = useAuth()
 
   const [form, setForm] = useState({
     firstName: '', lastName: '', email: '', password: '',
-    role: searchParams.get('role') || 'JOB_SEEKER',
+    confirmPassword: '', phone: '', country: '', termsAccepted: false, privacyAccepted: false,
+    role: searchParams.get('role') === 'EMPLOYER' ? 'EMPLOYER' : 'JOB_SEEKER',
   })
   const [showPass, setShowPass] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -19,12 +21,22 @@ export default function RegisterPage() {
   const handleSubmit = async (e) => {
     e.preventDefault()
     setError('')
-    if (form.password.length < 6) { setError('Password must be at least 6 characters.'); return }
+    if (form.password.length < 8) { setError('Password must be at least 8 characters.'); return }
+    if (form.password !== form.confirmPassword) { setError('Passwords do not match.'); return }
+    if (form.role === 'JOB_SEEKER' && (!form.phone.trim() || !form.country.trim()
+      || !form.termsAccepted || !form.privacyAccepted)) {
+      setError('Enter your phone and country, and accept the Terms and Privacy Policy.')
+      return
+    }
     setLoading(true)
     try {
       const user = await register(form)
+      const returnTo = location.state?.from
+      const validReturnPath = typeof returnTo === 'string'
+        && returnTo.startsWith('/jobs/')
+        && !returnTo.startsWith('//')
       if (user.role === 'EMPLOYER') navigate('/employer/profile')
-      else navigate('/seeker')
+      else navigate(validReturnPath ? returnTo : '/seeker')
     } catch (err) {
       setError(err.response?.data?.message || 'Registration failed.')
     } finally {
@@ -78,15 +90,43 @@ export default function RegisterPage() {
             <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
             <input type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="input-field" />
           </div>
+          {form.role === 'JOB_SEEKER' && (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Phone Number</label>
+                <input type="tel" required value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="input-field" autoComplete="tel" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Country</label>
+                <input type="text" required value={form.country} onChange={(e) => setForm({ ...form, country: e.target.value })} className="input-field" autoComplete="country-name" />
+              </div>
+            </div>
+          )}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Password</label>
             <div className="relative">
-              <input type={showPass ? 'text' : 'password'} required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className="input-field pr-10" />
+              <input type={showPass ? 'text' : 'password'} minLength={8} required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className="input-field pr-10" autoComplete="new-password" />
               <button type="button" onClick={() => setShowPass(!showPass)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400">
                 {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
             </div>
           </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Confirm Password</label>
+            <input type="password" autoComplete="new-password" minLength={8} required value={form.confirmPassword} onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })} className="input-field" />
+          </div>
+          {form.role === 'JOB_SEEKER' && (
+            <div className="space-y-2">
+              <label className="flex items-start gap-2 text-sm text-gray-600">
+                <input type="checkbox" required checked={form.termsAccepted} onChange={(e) => setForm({ ...form, termsAccepted: e.target.checked })} className="mt-1 rounded text-primary-600" />
+                <span>I agree to the Terms and Conditions.</span>
+              </label>
+              <label className="flex items-start gap-2 text-sm text-gray-600">
+                <input type="checkbox" required checked={form.privacyAccepted} onChange={(e) => setForm({ ...form, privacyAccepted: e.target.checked })} className="mt-1 rounded text-primary-600" />
+                <span>I agree to the Privacy Policy.</span>
+              </label>
+            </div>
+          )}
           <button type="submit" disabled={loading} className="btn-primary w-full py-2.5">
             {loading ? 'Creating account...' : 'Create Account'}
           </button>

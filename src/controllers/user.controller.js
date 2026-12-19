@@ -2,6 +2,40 @@ const prisma = require('../utils/prisma');
 const path = require('path');
 const fs = require('fs');
 const { writeAudit } = require('../utils/audit');
+const CV_UPLOAD_DIR = path.join(__dirname, '../../uploads/private/cvs');
+const LEGACY_CV_UPLOAD_DIR = path.join(__dirname, '../../uploads/cvs');
+
+const getCVFilePaths = (storedPath) => {
+  const filename = path.basename(String(storedPath || ''));
+  if (!filename || filename === '.' || filename === path.sep) return [];
+  return [
+    path.resolve(CV_UPLOAD_DIR, filename),
+    path.resolve(LEGACY_CV_UPLOAD_DIR, filename),
+  ];
+};
+
+const hasValidCVSignature = (file) => {
+  const header = Buffer.alloc(8);
+  const descriptor = fs.openSync(file.path, 'r');
+  let bytesRead;
+  try {
+    bytesRead = fs.readSync(descriptor, header, 0, header.length, 0);
+  } finally {
+    fs.closeSync(descriptor);
+  }
+
+  const extension = path.extname(file.originalname).toLowerCase();
+  if (extension === '.pdf') return bytesRead >= 5 && header.subarray(0, 5).toString() === '%PDF-';
+  if (extension === '.doc') return header.subarray(0, 8).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]));
+  if (extension === '.docx') return bytesRead >= 4 && header[0] === 0x50 && header[1] === 0x4b;
+  return false;
+};
+
+const removeCVFile = (storedPath) => {
+  for (const filePath of getCVFilePaths(storedPath)) {
+    if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+  }
+};
 
 // GET /api/users/profile (job seeker)
 const getProfile = async (req, res) => {
@@ -18,12 +52,16 @@ const getProfile = async (req, res) => {
 // PUT /api/users/profile (job seeker)
 const updateProfile = async (req, res) => {
   try {
-    const { headline, bio, phone, location, website, linkedIn, skills, experience, isAvailable } = req.body;
+    const { headline, bio, phone, country, location, website, linkedIn, skills, experience, isAvailable } = req.body;
+    const experienceYears = Number(experience ?? 0);
+    if (!Number.isInteger(experienceYears) || experienceYears < 0 || experienceYears > 60) {
+      return res.status(400).json({ success: false, message: 'Experience must be a whole number between 0 and 60 years.' });
+    }
 
     const profile = await prisma.jobSeekerProfile.upsert({
       where: { userId: req.user.id },
-      update: { headline, bio, phone, location, website, linkedIn, skills, experience: experience ? parseInt(experience) : 0, isAvailable },
-      create: { userId: req.user.id, headline, bio, phone, location, website, linkedIn, skills, experience: experience ? parseInt(experience) : 0, isAvailable },
+      update: { headline, bio, phone, country, location, website, linkedIn, skills, experience: experienceYears, isAvailable },
+      create: { userId: req.user.id, headline, bio, phone, country, location, website, linkedIn, skills, experience: experienceYears, isAvailable },
     });
 
     return res.json({ success: true, message: 'Profile updated.', data: { profile } });
@@ -39,24 +77,155 @@ const uploadCV = async (req, res) => {
       return res.status(400).json({ success: false, message: 'No file uploaded.' });
     }
 
-    // Delete old CV if exists
     const existing = await prisma.jobSeekerProfile.findUnique({ where: { userId: req.user.id } });
-    if (existing?.cvUrl) {
-      const oldPath = path.join(__dirname, '../../', existing.cvUrl);
-      if (fs.existsSync(oldPath)) fs.unlinkSync(oldPath);
+    if (!hasValidCVSignature(req.file)) {
+      fs.unlinkSync(req.file.path);
+      return res.status(400).json({ success: false, message: 'The uploaded file content does not match a supported CV format.' });
     }
 
-    const cvUrl = `/uploads/cvs/${req.file.filename}`;
+    const cvUrl = req.file.filename;
 
     const profile = await prisma.jobSeekerProfile.upsert({
       where: { userId: req.user.id },
-      update: { cvUrl, cvFileName: req.file.originalname },
-      create: { userId: req.user.id, cvUrl, cvFileName: req.file.originalname },
+      update: { cvUrl, cvFileName: path.basename(req.file.originalname).slice(0, 255) },
+      create: { userId: req.user.id, cvUrl, cvFileName: path.basename(req.file.originalname).slice(0, 255) },
     });
 
-    return res.json({ success: true, message: 'CV uploaded successfully.', data: { cvUrl, cvFileName: req.file.originalname } });
+    if (existing?.cvUrl) {
+      try {
+        removeCVFile(existing.cvUrl);
+      } catch (cleanupError) {
+        console.error('Previous CV cleanup failed:', cleanupError);
+      }
+    }
+
+    return res.json({ success: true, message: 'CV uploaded successfully.', data: { profile } });
   } catch (error) {
+    if (req.file?.path && fs.existsSync(req.file.path)) {
+      try {
+        fs.unlinkSync(req.file.path);
+      } catch (cleanupError) {
+        console.error('Failed to clean up rejected CV upload:', cleanupError);
+      }
+    }
     return res.status(500).json({ success: false, message: 'Failed to upload CV.' });
+  }
+};
+
+// GET /api/users/me/cv or /api/users/:userId/cv
+const downloadCV = async (req, res) => {
+  try {
+    const userId = req.params.userId || req.user.id;
+    if (userId !== req.user.id) {
+      if (req.user.role !== 'ADMIN') {
+        if (!req.user.company?.id) {
+          return res.status(403).json({ success: false, message: 'You are not authorized to view this CV.' });
+        }
+        const application = await prisma.application.findFirst({
+          where: {
+            userId,
+            job: { companyId: req.user.company.id },
+          },
+          select: { id: true },
+        });
+        if (!application) return res.status(403).json({ success: false, message: 'You are not authorized to view this CV.' });
+      }
+    }
+
+    const profile = await prisma.jobSeekerProfile.findUnique({
+      where: { userId },
+      select: { cvUrl: true, cvFileName: true },
+    });
+    if (!profile?.cvUrl) return res.status(404).json({ success: false, message: 'No CV has been uploaded.' });
+
+    const filePath = getCVFilePaths(profile.cvUrl).find((candidate) => fs.existsSync(candidate));
+    if (!filePath) return res.status(404).json({ success: false, message: 'The uploaded CV file is no longer available.' });
+
+    return res.download(filePath, path.basename(profile.cvFileName || 'cv'));
+  } catch (error) {
+    console.error('CV download error:', error);
+    return res.status(500).json({ success: false, message: 'Failed to download CV.' });
+  }
+};
+
+// DELETE /api/users/me/cv
+const deleteCV = async (req, res) => {
+  try {
+    const profile = await prisma.jobSeekerProfile.findUnique({
+      where: { userId: req.user.id },
+      select: { cvUrl: true },
+    });
+    if (!profile?.cvUrl) return res.status(404).json({ success: false, message: 'No CV has been uploaded.' });
+
+    await prisma.jobSeekerProfile.update({
+      where: { userId: req.user.id },
+      data: { cvUrl: null, cvFileName: null },
+    });
+    removeCVFile(profile.cvUrl);
+    return res.json({ success: true, message: 'CV deleted.' });
+  } catch (error) {
+    console.error('CV deletion error:', error);
+    return res.status(500).json({ success: false, message: 'Failed to delete CV.' });
+  }
+};
+
+// GET /api/users/saved-jobs (job seeker)
+const getSavedJobs = async (req, res) => {
+  try {
+    const savedJobs = await prisma.savedJob.findMany({
+      where: { userId: req.user.id },
+      include: {
+        job: {
+          include: {
+            company: { select: { id: true, name: true, logoUrl: true, location: true, isVerified: true } },
+            category: { select: { id: true, name: true, slug: true } },
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    return res.json({ success: true, data: { savedJobs } });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: 'Failed to fetch saved jobs.' });
+  }
+};
+
+// POST /api/users/saved-jobs/:jobId (job seeker)
+const saveJob = async (req, res) => {
+  try {
+    const now = new Date();
+    const job = await prisma.job.findFirst({
+      where: {
+        id: req.params.jobId,
+        status: 'APPROVED',
+        OR: [{ deadline: null }, { deadline: { gte: now } }],
+        company: { isVerified: true, status: 'VERIFIED' },
+      },
+      select: { id: true },
+    });
+    if (!job) return res.status(404).json({ success: false, message: 'This vacancy is not available to save.' });
+
+    const savedJob = await prisma.savedJob.upsert({
+      where: { userId_jobId: { userId: req.user.id, jobId: job.id } },
+      update: {},
+      create: { userId: req.user.id, jobId: job.id },
+    });
+    return res.status(201).json({ success: true, message: 'Vacancy saved.', data: { savedJob } });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: 'Failed to save vacancy.' });
+  }
+};
+
+// DELETE /api/users/saved-jobs/:jobId (job seeker)
+const removeSavedJob = async (req, res) => {
+  try {
+    const result = await prisma.savedJob.deleteMany({
+      where: { userId: req.user.id, jobId: req.params.jobId },
+    });
+    if (!result.count) return res.status(404).json({ success: false, message: 'Saved vacancy not found.' });
+    return res.json({ success: true, message: 'Vacancy removed from saved jobs.' });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: 'Failed to remove saved vacancy.' });
   }
 };
 
@@ -201,4 +370,16 @@ const deleteUser = async (req, res) => {
   }
 };
 
-module.exports = { getProfile, updateProfile, uploadCV, getAllUsers, toggleUserStatus, deleteUser };
+module.exports = {
+  getProfile,
+  updateProfile,
+  uploadCV,
+  downloadCV,
+  deleteCV,
+  getSavedJobs,
+  saveJob,
+  removeSavedJob,
+  getAllUsers,
+  toggleUserStatus,
+  deleteUser,
+};

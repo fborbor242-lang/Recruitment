@@ -19,6 +19,8 @@ import SeekerDashboard from './pages/seeker/SeekerDashboard'
 import SeekerProfile from './pages/seeker/SeekerProfile'
 import SeekerApplications from './pages/seeker/SeekerApplications'
 import SeekerJobs from './pages/seeker/SeekerJobs'
+import SeekerSavedJobs from './pages/seeker/SeekerSavedJobs'
+import SeekerSettings from './pages/seeker/SeekerSettings'
 
 // Employer dashboard
 import EmployerDashboard from './pages/employer/EmployerDashboard'
@@ -76,8 +78,11 @@ function App() {
           {/* Job Seeker */}
           <Route path="/seeker" element={<ProtectedRoute roles={['JOB_SEEKER']}><SeekerDashboard /></ProtectedRoute>} />
           <Route path="/seeker/profile" element={<ProtectedRoute roles={['JOB_SEEKER']}><SeekerProfile /></ProtectedRoute>} />
+          <Route path="/seeker/cv" element={<ProtectedRoute roles={['JOB_SEEKER']}><SeekerProfile /></ProtectedRoute>} />
           <Route path="/seeker/applications" element={<ProtectedRoute roles={['JOB_SEEKER']}><SeekerApplications /></ProtectedRoute>} />
           <Route path="/seeker/jobs" element={<ProtectedRoute roles={['JOB_SEEKER']}><SeekerJobs /></ProtectedRoute>} />
+          <Route path="/seeker/saved-jobs" element={<ProtectedRoute roles={['JOB_SEEKER']}><SeekerSavedJobs /></ProtectedRoute>} />
+          <Route path="/seeker/settings" element={<ProtectedRoute roles={['JOB_SEEKER']}><SeekerSettings /></ProtectedRoute>} />
 
           {/* Employer */}
           <Route path="/employer" element={<ProtectedRoute roles={['EMPLOYER']}><EmployerDashboard /></ProtectedRoute>} />

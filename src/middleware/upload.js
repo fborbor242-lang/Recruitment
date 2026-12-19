@@ -4,7 +4,7 @@ const { v4: uuidv4 } = require('uuid');
 const fs = require('fs');
 
 // Ensure upload directory exists
-const uploadDir = path.join(__dirname, '../../uploads/cvs');
+const uploadDir = path.join(__dirname, '../../uploads/private/cvs');
 if (!fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true });
 }
@@ -20,10 +20,16 @@ const storage = multer.diskStorage({
 });
 
 const fileFilter = (req, file, cb) => {
-  if (file.mimetype === 'application/pdf') {
+  const extension = path.extname(file.originalname).toLowerCase();
+  const allowedTypes = {
+    '.pdf': ['application/pdf'],
+    '.doc': ['application/msword', 'application/octet-stream'],
+    '.docx': ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/octet-stream'],
+  };
+  if (allowedTypes[extension]?.includes(file.mimetype)) {
     cb(null, true);
   } else {
-    cb(new Error('Only PDF files are allowed for CVs.'), false);
+    cb(new Error('Only PDF, DOC, or DOCX files are allowed for CVs.'), false);
   }
 };
 
@@ -31,7 +37,7 @@ const uploadCV = multer({
   storage,
   fileFilter,
   limits: {
-    fileSize: parseInt(process.env.MAX_FILE_SIZE) || 5 * 1024 * 1024, // 5MB
+    fileSize: Math.min(parseInt(process.env.MAX_FILE_SIZE, 10) || 5 * 1024 * 1024, 5 * 1024 * 1024),
   },
 }).single('cv');
 

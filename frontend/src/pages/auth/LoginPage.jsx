@@ -79,7 +79,7 @@ export default function LoginPage() {
 
         <p className="text-center text-sm text-gray-500 mt-6">
           Don't have an account?{' '}
-          <Link to="/register" className="text-primary-600 font-medium hover:underline">Create account</Link>
+          <Link to="/register" state={location.state} className="text-primary-600 font-medium hover:underline">Create account</Link>
         </p>
 
       </div>
