@@ -1,11 +1,10 @@
 import React, { useState } from 'react'
-import { Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Briefcase, Eye, EyeOff } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
 
 export default function RegisterPage() {
   const navigate = useNavigate()
-  const location = useLocation()
   const [searchParams] = useSearchParams()
   const { register } = useAuth()
 
@@ -30,13 +29,8 @@ export default function RegisterPage() {
     }
     setLoading(true)
     try {
-      const user = await register(form)
-      const returnTo = location.state?.from
-      const validReturnPath = typeof returnTo === 'string'
-        && returnTo.startsWith('/jobs/')
-        && !returnTo.startsWith('//')
-      if (user.role === 'EMPLOYER') navigate('/employer/profile')
-      else navigate(validReturnPath ? returnTo : '/seeker')
+      await register(form)
+      navigate(`/verify-email?email=${encodeURIComponent(form.email)}`)
     } catch (err) {
       setError(err.response?.data?.message || 'Registration failed.')
     } finally {

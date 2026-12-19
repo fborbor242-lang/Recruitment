@@ -1,5 +1,6 @@
 const prisma = require('../utils/prisma');
 const { notifyApplicationStatus, createNotification } = require('../utils/seeker-notifications');
+const { sendNoticeEmail } = require('../utils/email');
 
 // POST /api/applications (job seeker)
 const applyForJob = async (req, res) => {
@@ -76,6 +77,27 @@ const applyForJob = async (req, res) => {
       });
       return created;
     });
+
+    const employer = await prisma.user.findUnique({
+      where: { id: job.company.userId },
+      select: { email: true, firstName: true },
+    });
+    await Promise.all([
+      sendNoticeEmail({
+        to: req.user.email,
+        subject: `Application submitted: ${job.title}`,
+        heading: 'Your application was submitted',
+        lines: [`Hello ${req.user.firstName},`, `Your application for ${job.title} at ${job.company.name} has been received.`],
+        action: { label: 'View applications', url: `${process.env.FRONTEND_URL}/seeker/applications` },
+      }),
+      employer && sendNoticeEmail({
+        to: employer.email,
+        subject: `New application: ${job.title}`,
+        heading: 'A new vacancy application was received',
+        lines: [`Hello ${employer.firstName},`, `${req.user.firstName} ${req.user.lastName} applied for ${job.title}.`],
+        action: { label: 'Review applicants', url: `${process.env.FRONTEND_URL}/employer/jobs/${job.id}/applicants` },
+      }),
+    ]);
 
     return res.status(201).json({ success: true, message: 'Application submitted successfully!', data: { application } });
   } catch (error) {
@@ -386,7 +408,10 @@ const updateApplicationStatus = async (req, res) => {
 
     const application = await prisma.application.findUnique({
       where: { id },
-      include: { job: { include: { company: true } } },
+      include: {
+        user: { select: { email: true, firstName: true } },
+        job: { include: { company: true } },
+      },
     });
 
     if (!application) return res.status(404).json({ success: false, message: 'Application not found.' });
@@ -414,6 +439,16 @@ const updateApplicationStatus = async (req, res) => {
       }
       return result;
     });
+
+    if (application.status !== status) {
+      await sendNoticeEmail({
+        to: application.user.email,
+        subject: `Application update: ${application.job.title}`,
+        heading: 'Your application status changed',
+        lines: [`Hello ${application.user.firstName},`, `Your application for ${application.job.title} is now ${status.toLowerCase().replace('_', ' ')}.`],
+        action: { label: 'Track application', url: `${process.env.FRONTEND_URL}/seeker/application-tracking` },
+      });
+    }
 
     return res.json({ success: true, message: 'Application status updated.', data: { application: updated } });
   } catch (error) {

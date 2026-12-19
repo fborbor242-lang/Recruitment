@@ -1,6 +1,7 @@
 const { v4: uuidv4 } = require('uuid');
 const prisma = require('../utils/prisma');
 const { createNotification } = require('../utils/seeker-notifications');
+const { sendNoticeEmail } = require('../utils/email');
 
 const getEmployerReports = async (req, res) => {
   if (!req.user.company) return res.json({ success: true, data: { totals: {}, monthly: [], vacancies: [] } });
@@ -129,6 +130,18 @@ const requestEmployerSubscription = async (req, res) => {
         });
       }
       return { subscription, payment };
+    });
+    await sendNoticeEmail({
+      to: req.user.email,
+      subject: plan.price === 0 ? 'Subscription activated' : 'Subscription payment request received',
+      heading: plan.price === 0 ? 'Your subscription is active' : 'Your subscription is awaiting payment review',
+      lines: [
+        `Hello ${req.user.firstName},`,
+        plan.price === 0
+          ? `Your ${plan.name} plan is active until ${expiresAt.toLocaleDateString()}.`
+          : `Your ${plan.name} plan remains pending until an administrator confirms your manual payment.`,
+      ],
+      action: { label: 'View subscription', url: `${process.env.FRONTEND_URL}/employer/subscription` },
     });
     return res.status(201).json({
       success: true,

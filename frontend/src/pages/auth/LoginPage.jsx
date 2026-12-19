@@ -72,6 +72,10 @@ export default function LoginPage() {
               </button>
             </div>
           </div>
+          <div className="flex items-center justify-between text-sm">
+            <Link to="/forgot-password" className="text-primary-600 font-medium hover:underline">Forgot password?</Link>
+            <Link to="/verify-email" className="text-primary-600 font-medium hover:underline">Resend verification</Link>
+          </div>
           <button type="submit" disabled={loading} className="btn-primary w-full py-2.5">
             {loading ? 'Signing in...' : 'Sign In'}
           </button>

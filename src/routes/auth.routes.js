@@ -1,6 +1,16 @@
 const router = require('express').Router();
 const { body } = require('express-validator');
-const { register, login, getMe, changePassword, updateAccountProfile } = require('../controllers/auth.controller');
+const {
+  register,
+  login,
+  getMe,
+  changePassword,
+  updateAccountProfile,
+  requestEmailVerification,
+  verifyEmail,
+  requestPasswordReset,
+  resetPassword,
+} = require('../controllers/auth.controller');
 const { authenticate, authorize } = require('../middleware/auth');
 const validate = require('../middleware/validate');
 
@@ -28,6 +38,34 @@ router.post(
   ],
   validate,
   login
+);
+
+router.post(
+  '/verify-email/request',
+  [body('email').isEmail().normalizeEmail().withMessage('Valid email required')],
+  validate,
+  requestEmailVerification
+);
+router.post(
+  '/verify-email',
+  [body('token').isString().notEmpty().withMessage('Verification token required')],
+  validate,
+  verifyEmail
+);
+router.post(
+  '/password-reset/request',
+  [body('email').isEmail().normalizeEmail().withMessage('Valid email required')],
+  validate,
+  requestPasswordReset
+);
+router.post(
+  '/password-reset',
+  [
+    body('token').isString().notEmpty().withMessage('Reset token required'),
+    body('password').isLength({ min: 8 }).withMessage('Password must be at least 8 characters'),
+  ],
+  validate,
+  resetPassword
 );
 
 // GET /api/auth/me

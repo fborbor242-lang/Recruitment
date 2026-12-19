@@ -1,6 +1,21 @@
 const bcrypt = require('bcryptjs');
+const { createHash, randomBytes } = require('crypto');
 const prisma = require('../utils/prisma');
 const { generateToken } = require('../utils/jwt');
+const { sendActionEmail } = require('../utils/email');
+
+const hashActionToken = (token) => createHash('sha256').update(token).digest('hex');
+
+const issueActionToken = async (user, purpose) => {
+  const token = randomBytes(32).toString('hex');
+  const expiresAt = new Date(Date.now() + (purpose === 'EMAIL_VERIFICATION' ? 24 : 1) * 60 * 60 * 1000);
+  await prisma.emailActionToken.upsert({
+    where: { userId_purpose: { userId: user.id, purpose } },
+    update: { tokenHash: hashActionToken(token), expiresAt, createdAt: new Date() },
+    create: { userId: user.id, purpose, tokenHash: hashActionToken(token), expiresAt },
+  });
+  await sendActionEmail({ to: user.email, firstName: user.firstName, token, purpose });
+};
 
 const authenticatedUserInclude = {
   company: {
@@ -71,14 +86,12 @@ const register = async (req, res) => {
       include: { company: true, jobSeekerProfile: true },
     });
 
-    user.password = undefined;
-
-    const token = generateToken({ id: user.id, email: user.email, role: user.role });
+    await issueActionToken(user, 'EMAIL_VERIFICATION');
 
     return res.status(201).json({
       success: true,
-      message: 'Registration successful.',
-      data: { user, token },
+      message: 'Registration successful. Check your email to verify your account.',
+      data: { email: user.email },
     });
   } catch (error) {
     console.error('Register error:', error);
@@ -103,10 +116,16 @@ const login = async (req, res) => {
     if (!user.isActive) {
       return res.status(403).json({ success: false, message: 'Your account has been deactivated. Contact support.' });
     }
-
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
       return res.status(401).json({ success: false, message: 'Invalid email or password.' });
+    }
+    if (!user.emailVerifiedAt) {
+      return res.status(403).json({
+        success: false,
+        code: 'EMAIL_NOT_VERIFIED',
+        message: 'Verify your email address before signing in.',
+      });
     }
 
     user.password = undefined;
@@ -121,6 +140,106 @@ const login = async (req, res) => {
   } catch (error) {
     console.error('Login error:', error);
     return res.status(500).json({ success: false, message: 'Login failed.' });
+  }
+};
+
+const requestEmailVerification = async (req, res) => {
+  const email = String(req.body.email || '').trim().toLowerCase();
+  try {
+    const user = await prisma.user.findUnique({ where: { email } });
+    if (user && !user.emailVerifiedAt && user.isActive) {
+      const recentToken = await prisma.emailActionToken.findUnique({
+        where: { userId_purpose: { userId: user.id, purpose: 'EMAIL_VERIFICATION' } },
+      });
+      if (!recentToken || recentToken.createdAt < new Date(Date.now() - 60 * 1000)) {
+        await issueActionToken(user, 'EMAIL_VERIFICATION');
+      }
+    }
+    return res.json({ success: true, message: 'If that account needs verification, a link will be sent to its email address.' });
+  } catch (error) {
+    console.error('Request email verification error:', error);
+    return res.status(500).json({ success: false, message: 'Unable to process the verification request.' });
+  }
+};
+
+const verifyEmail = async (req, res) => {
+  const token = String(req.body.token || '');
+  if (!/^[a-f0-9]{64}$/i.test(token)) {
+    return res.status(400).json({ success: false, message: 'The verification link is invalid or expired.' });
+  }
+  try {
+    const result = await prisma.$transaction(async (tx) => {
+      const actionToken = await tx.emailActionToken.findUnique({
+        where: { tokenHash: hashActionToken(token) },
+      });
+      if (!actionToken || actionToken.purpose !== 'EMAIL_VERIFICATION' || actionToken.expiresAt <= new Date()) return false;
+      const consumed = await tx.emailActionToken.deleteMany({ where: { id: actionToken.id } });
+      if (!consumed.count) return false;
+      await tx.user.update({
+        where: { id: actionToken.userId },
+        data: { emailVerifiedAt: new Date() },
+      });
+      await tx.emailActionToken.deleteMany({
+        where: { userId: actionToken.userId, purpose: 'EMAIL_VERIFICATION' },
+      });
+      return true;
+    });
+    if (!result) return res.status(400).json({ success: false, message: 'The verification link is invalid or expired.' });
+    return res.json({ success: true, message: 'Email verified. You can now sign in.' });
+  } catch (error) {
+    console.error('Verify email error:', error);
+    return res.status(500).json({ success: false, message: 'Unable to verify this email address.' });
+  }
+};
+
+const requestPasswordReset = async (req, res) => {
+  const email = String(req.body.email || '').trim().toLowerCase();
+  try {
+    const user = await prisma.user.findUnique({ where: { email } });
+    if (user && user.isActive) {
+      const recentToken = await prisma.emailActionToken.findUnique({
+        where: { userId_purpose: { userId: user.id, purpose: 'PASSWORD_RESET' } },
+      });
+      if (!recentToken || recentToken.createdAt < new Date(Date.now() - 60 * 1000)) {
+        await issueActionToken(user, 'PASSWORD_RESET');
+      }
+    }
+    return res.json({ success: true, message: 'If an active account uses that email, a password reset link will be sent.' });
+  } catch (error) {
+    console.error('Request password reset error:', error);
+    return res.status(500).json({ success: false, message: 'Unable to process the password reset request.' });
+  }
+};
+
+const resetPassword = async (req, res) => {
+  const token = String(req.body.token || '');
+  const password = req.body.password;
+  if (!/^[a-f0-9]{64}$/i.test(token)) {
+    return res.status(400).json({ success: false, message: 'The reset link is invalid or expired.' });
+  }
+  if (typeof password !== 'string' || password.length < 8) {
+    return res.status(400).json({ success: false, message: 'Password must be at least 8 characters.' });
+  }
+  try {
+    const hashedPassword = await bcrypt.hash(password, 10);
+    const result = await prisma.$transaction(async (tx) => {
+      const actionToken = await tx.emailActionToken.findUnique({
+        where: { tokenHash: hashActionToken(token) },
+      });
+      if (!actionToken || actionToken.purpose !== 'PASSWORD_RESET' || actionToken.expiresAt <= new Date()) return false;
+      const consumed = await tx.emailActionToken.deleteMany({ where: { id: actionToken.id } });
+      if (!consumed.count) return false;
+      await tx.user.update({ where: { id: actionToken.userId }, data: { password: hashedPassword } });
+      await tx.emailActionToken.deleteMany({
+        where: { userId: actionToken.userId, purpose: 'PASSWORD_RESET' },
+      });
+      return true;
+    });
+    if (!result) return res.status(400).json({ success: false, message: 'The reset link is invalid or expired.' });
+    return res.json({ success: true, message: 'Password updated. You can now sign in.' });
+  } catch (error) {
+    console.error('Reset password error:', error);
+    return res.status(500).json({ success: false, message: 'Unable to reset your password.' });
   }
 };
 
@@ -178,4 +297,14 @@ const updateAccountProfile = async (req, res) => {
   }
 };
 
-module.exports = { register, login, getMe, changePassword, updateAccountProfile };
+module.exports = {
+  register,
+  login,
+  getMe,
+  changePassword,
+  updateAccountProfile,
+  requestEmailVerification,
+  verifyEmail,
+  requestPasswordReset,
+  resetPassword,
+};

@@ -13,6 +13,7 @@ import ContactPage from './pages/public/ContactPage'
 import CareerResourcesPage from './pages/public/CareerResourcesPage'
 import LoginPage from './pages/auth/LoginPage'
 import RegisterPage from './pages/auth/RegisterPage'
+import EmailActionPage from './pages/auth/EmailActionPage'
 
 // Seeker dashboard
 import SeekerDashboard from './pages/seeker/SeekerDashboard'
@@ -88,6 +89,9 @@ function App() {
           <Route path="/career-resources" element={<CareerResourcesPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/verify-email" element={<EmailActionPage />} />
+          <Route path="/forgot-password" element={<EmailActionPage />} />
+          <Route path="/reset-password" element={<EmailActionPage />} />
 
           {/* Job Seeker */}
           <Route path="/seeker" element={<ProtectedRoute roles={['JOB_SEEKER']}><SeekerDashboard /></ProtectedRoute>} />

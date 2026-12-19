@@ -1,6 +1,7 @@
 const prisma = require('../utils/prisma');
 const { writeAudit } = require('../utils/audit');
 const { createNotification } = require('../utils/seeker-notifications');
+const { sendNoticeEmail } = require('../utils/email');
 const fs = require('fs');
 const path = require('path');
 
@@ -255,11 +256,29 @@ const updateCompanyVerification = async (req, res) => {
         body: reason ? `Verification status: ${nextStatus.replace('_', ' ').toLowerCase()}. ${String(reason).trim()}` : `Your institution verification status is now ${nextStatus.replace('_', ' ').toLowerCase()}.`,
         link: '/employer/verification',
       });
-      return updated;
+      const owner = await tx.user.findUnique({
+        where: { id: current.userId },
+        select: { email: true, firstName: true },
+      });
+      return { company: updated, owner };
     });
 
     if (!result) return res.status(404).json({ success: false, message: 'Institution not found.' });
-    return res.json({ success: true, message: `Institution status changed to ${nextStatus}.`, data: { company: result } });
+    if (result.owner) {
+      await sendNoticeEmail({
+        to: result.owner.email,
+        subject: `Institution verification ${nextStatus.replace('_', ' ').toLowerCase()}`,
+        heading: `Institution verification ${nextStatus.replace('_', ' ').toLowerCase()}`,
+        lines: [
+          `Hello ${result.owner.firstName},`,
+          reason
+            ? `Your institution verification status changed to ${nextStatus.replace('_', ' ').toLowerCase()}. ${String(reason).trim()}`
+            : `Your institution verification status is now ${nextStatus.replace('_', ' ').toLowerCase()}.`,
+        ],
+        action: { label: 'View verification status', url: `${process.env.FRONTEND_URL}/employer/verification` },
+      });
+    }
+    return res.json({ success: true, message: `Institution status changed to ${nextStatus}.`, data: { company: result.company } });
   } catch (error) {
     console.error('Update institution verification error:', error);
     return res.status(500).json({ success: false, message: 'Failed to update institution verification.' });
@@ -365,6 +384,13 @@ const submitVerification = async (req, res) => {
       where: { id: company.id },
       data: { status: 'UNDER_REVIEW', isVerified: false, verificationReason: null, verifiedAt: null },
       select: { id: true, name: true, status: true, isVerified: true },
+    });
+    await sendNoticeEmail({
+      to: req.user.email,
+      subject: 'Institution verification submitted',
+      heading: 'Your institution is under review',
+      lines: [`Hello ${req.user.firstName},`, `${updated.name} has been submitted for verification review.`],
+      action: { label: 'View verification status', url: `${process.env.FRONTEND_URL}/employer/verification` },
     });
     return res.json({ success: true, message: 'Verification submitted for administrative review.', data: { company: updated } });
   } catch (error) {

@@ -16,6 +16,11 @@ enum Role {
   JOB_SEEKER
 }
 
+enum EmailTokenPurpose {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
 enum JobStatus {
   DRAFT
   PENDING
@@ -109,6 +114,7 @@ model User {
   updatedAt         DateTime  @updatedAt
   notificationPreferences Json?
   accountClosureRequestedAt DateTime?
+  emailVerifiedAt DateTime?
 
   // Relations
   jobSeekerProfile    JobSeekerProfile?
@@ -132,8 +138,25 @@ model User {
   reviewedJobReports  JobReport[]              @relation("JobReportReviewer")
   announcements       Announcement[]
   verificationUploads CompanyVerificationDocument[] @relation("CompanyVerificationUploader")
+  emailActionTokens    EmailActionToken[]
 
   @@map("users")
+}
+
+model EmailActionToken {
+  id        String           @id @default(uuid())
+  userId    String
+  tokenHash String           @unique
+  purpose   EmailTokenPurpose
+  expiresAt DateTime
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, purpose])
+  @@index([userId, purpose, createdAt])
+  @@index([expiresAt])
+  @@map("email_action_tokens")
 }
 
 model Company {

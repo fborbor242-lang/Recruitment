@@ -1,5 +1,6 @@
 const prisma = require('../utils/prisma');
 const { notifyApplicationStatus, notifyInterview, notifyUnreadMessage } = require('../utils/seeker-notifications');
+const { sendNoticeEmail } = require('../utils/email');
 
 const getApplicationForParticipant = async (applicationId, user) => {
   const application = await prisma.application.findUnique({
@@ -9,6 +10,7 @@ const getApplicationForParticipant = async (applicationId, user) => {
       userId: true,
       jobId: true,
       status: true,
+      user: { select: { email: true, firstName: true } },
       job: {
         select: {
           title: true,
@@ -195,6 +197,19 @@ const scheduleInterview = async (req, res) => {
       });
       return created;
     });
+    await sendNoticeEmail({
+      to: access.application.user.email,
+      subject: `Interview invitation: ${access.application.job.title}`,
+      heading: 'You have an interview invitation',
+      lines: [
+        `Hello ${access.application.user.firstName},`,
+        `Your interview for ${access.application.job.title} is scheduled for ${scheduledDate.toLocaleString()}.`,
+        ...(interviewLocation ? [`Location: ${interviewLocation}`] : []),
+        ...(interviewUrl ? [`Meeting link: ${interviewUrl}`] : []),
+        ...(interviewInstructions ? [`Instructions: ${interviewInstructions}`] : []),
+      ],
+      action: { label: 'View interviews', url: `${process.env.FRONTEND_URL}/seeker/interviews` },
+    });
     return res.status(201).json({ success: true, message: 'Interview scheduled.', data: { interview } });
   } catch (error) {
     console.error('Schedule interview error:', error);
@@ -278,7 +293,17 @@ const updateEmployerInterview = async (req, res) => {
     const interview = await prisma.$transaction(async (tx) => {
       const current = await tx.interview.findFirst({
         where: { id: req.params.id, application: { job: { company: { userId: req.user.id } } } },
-        include: { application: { select: { id: true, userId: true, status: true, job: { select: { title: true } } } } },
+        include: {
+          application: {
+            select: {
+              id: true,
+              userId: true,
+              status: true,
+              user: { select: { email: true, firstName: true } },
+              job: { select: { title: true } },
+            },
+          },
+        },
       });
       if (!current) return null;
       if (current.status !== 'SCHEDULED') return { conflict: true };
@@ -311,11 +336,37 @@ const updateEmployerInterview = async (req, res) => {
           },
         });
       }
-      return updated;
+      return {
+        interview: updated,
+        applicant: current.application.user,
+        jobTitle: current.application.job.title,
+      };
     });
     if (!interview) return res.status(404).json({ success: false, message: 'Interview not found.' });
     if (interview.conflict) return res.status(409).json({ success: false, message: 'Only scheduled interviews can be changed.' });
-    return res.json({ success: true, message: 'Interview updated.', data: { interview } });
+    const updatedInterview = interview.interview;
+    const detailsChanged = ['scheduledAt', 'location', 'meetingUrl', 'instructions', 'interviewType']
+      .some((field) => req.body[field] !== undefined);
+    if (detailsChanged || status === 'CANCELLED') {
+      await sendNoticeEmail({
+        to: interview.applicant.email,
+        subject: status === 'CANCELLED'
+          ? `Interview cancelled: ${interview.jobTitle}`
+          : `Interview updated: ${interview.jobTitle}`,
+        heading: status === 'CANCELLED' ? 'Your interview was cancelled' : 'Your interview details changed',
+        lines: [
+          `Hello ${interview.applicant.firstName},`,
+          status === 'CANCELLED'
+            ? `The interview for ${interview.jobTitle} was cancelled by the institution.`
+            : `The interview for ${interview.jobTitle} is scheduled for ${updatedInterview.scheduledAt.toLocaleString()}.`,
+          ...(updatedInterview.location ? [`Location: ${updatedInterview.location}`] : []),
+          ...(updatedInterview.meetingUrl ? [`Meeting link: ${updatedInterview.meetingUrl}`] : []),
+          ...(updatedInterview.instructions ? [`Instructions: ${updatedInterview.instructions}`] : []),
+        ],
+        action: { label: 'View interviews', url: `${process.env.FRONTEND_URL}/seeker/interviews` },
+      });
+    }
+    return res.json({ success: true, message: 'Interview updated.', data: { interview: updatedInterview } });
   } catch (error) {
     console.error('Update employer interview error:', error);
     return res.status(500).json({ success: false, message: 'Failed to update interview.' });

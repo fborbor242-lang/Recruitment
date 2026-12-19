@@ -1,6 +1,7 @@
 const prisma = require('../utils/prisma');
 const { writeAudit } = require('../utils/audit');
 const { createNotification } = require('../utils/seeker-notifications');
+const { sendNoticeEmail } = require('../utils/email');
 const VACANCY_MODERATION_KEY = 'VACANCY_MODERATION_ENABLED';
 
 const getSystemSettings = async (req, res) => {
@@ -305,13 +306,31 @@ const updatePaymentStatus = async (req, res) => {
         previousData: { status: current.status, transactionRef: current.transactionRef },
         newData: { status: payment.status, transactionRef: payment.transactionRef },
       });
-      return { payment };
+      const owner = await tx.user.findUnique({
+        where: { id: current.company.userId },
+        select: { email: true, firstName: true },
+      });
+      return { payment, owner };
     });
     if (result.error === 'NOT_FOUND') return res.status(404).json({ success: false, message: 'Payment record not found.' });
     if (result.error === 'CONFLICT') return res.status(409).json({ success: false, message: 'Only pending payments can be reviewed.' });
     if (result.error === 'NOT_MANUAL') return res.status(409).json({ success: false, message: 'Only manual payment requests can be confirmed here.' });
     if (result.error === 'NO_SUBSCRIPTION') return res.status(409).json({ success: false, message: 'This payment is not linked to a subscription.' });
-    return res.json({ success: true, message: `Manual payment marked ${status.toLowerCase()}.`, data: result });
+    if (result.owner) {
+      await sendNoticeEmail({
+        to: result.owner.email,
+        subject: status === 'SUCCEEDED' ? 'Subscription payment confirmed' : 'Subscription payment update',
+        heading: status === 'SUCCEEDED' ? 'Your subscription is active' : 'Your payment request was not approved',
+        lines: [
+          `Hello ${result.owner.firstName},`,
+          status === 'SUCCEEDED'
+            ? `Manual payment ${reference} was verified and your subscription is active.`
+            : `Your manual payment request was ${status.toLowerCase()}. ${String(reason || '').trim()}`,
+        ],
+        action: { label: 'View subscription', url: `${process.env.FRONTEND_URL}/employer/subscription` },
+      });
+    }
+    return res.json({ success: true, message: `Manual payment marked ${status.toLowerCase()}.`, data: { payment: result.payment } });
   } catch (error) {
     console.error('Update payment status error:', error);
     return res.status(500).json({ success: false, message: error.code === 'P2002' ? 'This transaction reference is already in use.' : 'Failed to update payment status.' });
