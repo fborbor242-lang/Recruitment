@@ -83,4 +83,15 @@ const sendActionEmail = async ({ to, firstName, token, purpose }) => {
   });
 };
 
-module.exports = { sendNoticeEmail, sendActionEmail };
+const sendLoginOtpEmail = ({ to, firstName, code }) => sendNoticeEmail({
+  to,
+  subject: 'Your JobConnect sign-in code',
+  heading: 'Sign-in verification code',
+  lines: [
+    `Hello ${firstName},`,
+    `Your 8-digit sign-in code is ${code}.`,
+    'It expires in 10 minutes. Do not share this code with anyone.',
+  ],
+});
+
+module.exports = { sendNoticeEmail, sendActionEmail, sendLoginOtpEmail };

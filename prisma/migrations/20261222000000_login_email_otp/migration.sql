@@ -1,0 +1,4 @@
+ALTER TYPE "EmailTokenPurpose" ADD VALUE IF NOT EXISTS 'LOGIN_OTP';
+
+ALTER TABLE "email_action_tokens"
+  ADD COLUMN "attempts" INTEGER NOT NULL DEFAULT 0;
