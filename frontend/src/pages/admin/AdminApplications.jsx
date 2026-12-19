@@ -67,24 +67,25 @@ export default function AdminApplications() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[54rem] text-sm">
-              <thead><tr className="border-b border-gray-100 text-left text-gray-500">
-                <th className="pb-3 font-medium">Candidate</th>
-                <th className="pb-3 font-medium">Vacancy</th>
-                <th className="pb-3 font-medium">Institution</th>
-                <th className="pb-3 font-medium">Status</th>
-                <th className="pb-3 font-medium">Submitted</th>
-              </tr></thead>
+              <thead className="sticky top-0 z-10 bg-gradient-to-r from-primary-800 to-primary-900">
+                <tr className="border-b border-primary-700 text-left text-xs uppercase tracking-wide text-white">
+                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">Candidate</th>
+                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">Email</th>
+                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">Vacancy</th>
+                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">Institution</th>
+                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">Status</th>
+                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">Submitted</th>
+                </tr>
+              </thead>
               <tbody className="divide-y divide-gray-50">
                 {applications.map((application) => (
                   <tr key={application.id} className="hover:bg-gray-50">
-                    <td className="py-3">
-                      <p className="font-medium text-gray-800">{application.user.firstName} {application.user.lastName}</p>
-                      <p className="text-xs text-gray-500">{application.user.email}</p>
-                    </td>
-                    <td className="py-3 text-gray-700">{application.job.title}</td>
-                    <td className="py-3 text-gray-500">{application.job.company.name}</td>
-                    <td className="py-3"><StatusBadge status={application.status} /></td>
-                    <td className="py-3 text-gray-500">{new Date(application.createdAt).toLocaleString()}</td>
+                    <td className="whitespace-nowrap px-4 py-3 font-medium text-gray-800">{application.user.firstName} {application.user.lastName}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-gray-500">{application.user.email}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-gray-700">{application.job.title}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-gray-500">{application.job.company.name}</td>
+                    <td className="whitespace-nowrap px-4 py-3"><StatusBadge status={application.status} /></td>
+                    <td className="whitespace-nowrap px-4 py-3 text-gray-500">{new Date(application.createdAt).toLocaleString()}</td>
                   </tr>
                 ))}
               </tbody>
