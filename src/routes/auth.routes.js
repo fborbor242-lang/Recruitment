@@ -10,7 +10,6 @@ const {
   verifyEmail,
   requestPasswordReset,
   resetPassword,
-  verifyLoginOtp,
 } = require('../controllers/auth.controller');
 const { authenticate, authorize } = require('../middleware/auth');
 const validate = require('../middleware/validate');
@@ -39,16 +38,6 @@ router.post(
   ],
   validate,
   login
-);
-
-router.post(
-  '/login/verify-otp',
-  [
-    body('challengeId').isUUID().withMessage('Login challenge required'),
-    body('code').isLength({ min: 8, max: 8 }).isNumeric().withMessage('Enter the 8-digit sign-in code'),
-  ],
-  validate,
-  verifyLoginOtp
 );
 
 router.post(

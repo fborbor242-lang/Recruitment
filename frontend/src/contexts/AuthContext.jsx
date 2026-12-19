@@ -31,16 +31,6 @@ export const AuthProvider = ({ children }) => {
 
   const login = async (email, password) => {
     const res = await api.post('/auth/login', { email, password })
-    if (res.data.code === 'OTP_REQUIRED') return res.data
-    const { user, token } = res.data.data
-    localStorage.setItem('token', token)
-    localStorage.setItem('user', JSON.stringify(user))
-    setUser(user)
-    return user
-  }
-
-  const verifyLoginOtp = async (challengeId, code) => {
-    const res = await api.post('/auth/login/verify-otp', { challengeId, code })
     const { user, token } = res.data.data
     localStorage.setItem('token', token)
     localStorage.setItem('user', JSON.stringify(user))
@@ -66,7 +56,7 @@ export const AuthProvider = ({ children }) => {
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, verifyLoginOtp, register, logout, refreshUser }}>
+    <AuthContext.Provider value={{ user, loading, login, register, logout, refreshUser }}>
       {children}
     </AuthContext.Provider>
   )

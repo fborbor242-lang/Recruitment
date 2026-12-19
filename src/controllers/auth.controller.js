@@ -1,8 +1,8 @@
 const bcrypt = require('bcryptjs');
-const { createHash, randomBytes, randomInt } = require('crypto');
+const { createHash, randomBytes } = require('crypto');
 const prisma = require('../utils/prisma');
 const { generateToken } = require('../utils/jwt');
-const { sendActionEmail, sendLoginOtpEmail } = require('../utils/email');
+const { sendActionEmail } = require('../utils/email');
 
 const hashActionToken = (token) => createHash('sha256').update(token).digest('hex');
 
@@ -121,122 +121,16 @@ const login = async (req, res) => {
       return res.status(401).json({ success: false, message: 'Invalid email or password.' });
     }
 
-    const now = new Date();
-    const currentOtp = await prisma.emailActionToken.findUnique({
-      where: { userId_purpose: { userId: user.id, purpose: 'LOGIN_OTP' } },
-    });
-    if (currentOtp && currentOtp.expiresAt > now && currentOtp.createdAt > new Date(now.getTime() - 60 * 1000)
-      && currentOtp.attempts < 5) {
-      return res.json({
-        success: true,
-        code: 'OTP_REQUIRED',
-        message: 'A sign-in code was recently sent. Check your email.',
-        data: { challengeId: currentOtp.id },
-      });
-    }
-
-    const code = String(randomInt(0, 100000000)).padStart(8, '0');
-    const tokenHash = await bcrypt.hash(code, 10);
-    const expiresAt = new Date(now.getTime() + 10 * 60 * 1000);
-    const challenge = await prisma.emailActionToken.upsert({
-      where: { userId_purpose: { userId: user.id, purpose: 'LOGIN_OTP' } },
-      update: { tokenHash, expiresAt, attempts: 0, createdAt: now },
-      create: {
-        userId: user.id,
-        purpose: 'LOGIN_OTP',
-        tokenHash,
-        expiresAt,
-        attempts: 0,
-      },
-    });
-    const emailSent = await sendLoginOtpEmail({
-      to: user.email,
-      firstName: user.firstName,
-      code,
-    });
-    if (!emailSent) {
-      await prisma.emailActionToken.deleteMany({ where: { id: challenge.id } });
-      return res.status(503).json({
-        success: false,
-        message: 'Unable to send a sign-in code right now. Please try again later.',
-      });
-    }
-
+    user.password = undefined;
+    const token = generateToken({ id: user.id, email: user.email, role: user.role });
     return res.json({
       success: true,
-      code: 'OTP_REQUIRED',
-      message: 'A sign-in code was sent to your email.',
-      data: { challengeId: challenge.id },
+      message: 'Login successful.',
+      data: { user, token },
     });
   } catch (error) {
     console.error('Login error:', error);
     return res.status(500).json({ success: false, message: 'Login failed.' });
-  }
-};
-
-const verifyLoginOtp = async (req, res) => {
-  const { challengeId, code } = req.body;
-  if (typeof code !== 'string' || !/^\d{8}$/.test(code)) {
-    return res.status(400).json({ success: false, message: 'Enter the 8-digit sign-in code.' });
-  }
-
-  try {
-    const challenge = await prisma.emailActionToken.findFirst({
-      where: { id: challengeId, purpose: 'LOGIN_OTP' },
-    });
-    if (!challenge || challenge.expiresAt <= new Date() || challenge.attempts >= 5) {
-      if (challenge) await prisma.emailActionToken.deleteMany({ where: { id: challenge.id } });
-      return res.status(400).json({ success: false, message: 'The sign-in code is invalid or expired. Sign in again to request a new code.' });
-    }
-
-    const codeMatches = await bcrypt.compare(code, challenge.tokenHash);
-    if (!codeMatches) {
-      await prisma.emailActionToken.updateMany({
-        where: { id: challenge.id, attempts: { lt: 5 } },
-        data: { attempts: { increment: 1 } },
-      });
-      const updatedChallenge = await prisma.emailActionToken.findUnique({ where: { id: challenge.id } });
-      if (updatedChallenge?.attempts >= 5) {
-        await prisma.emailActionToken.deleteMany({ where: { id: challenge.id } });
-      }
-      return res.status(400).json({ success: false, message: 'The sign-in code is incorrect or expired.' });
-    }
-
-    const user = await prisma.$transaction(async (tx) => {
-      const activeUser = await tx.user.findUnique({
-        where: { id: challenge.userId },
-        select: { isActive: true },
-      });
-      if (!activeUser?.isActive) return null;
-      const consumed = await tx.emailActionToken.deleteMany({
-        where: {
-          id: challenge.id,
-          purpose: 'LOGIN_OTP',
-          attempts: { lt: 5 },
-          expiresAt: { gt: new Date() },
-        },
-      });
-      if (!consumed.count) return null;
-      const verifiedUser = await tx.user.update({
-        where: { id: challenge.userId },
-        data: { emailVerifiedAt: new Date() },
-        include: authenticatedUserInclude,
-      });
-      await tx.emailActionToken.deleteMany({
-        where: { userId: challenge.userId, purpose: 'EMAIL_VERIFICATION' },
-      });
-      return verifiedUser;
-    });
-    if (!user) {
-      return res.status(400).json({ success: false, message: 'The sign-in code is invalid or expired. Sign in again to request a new code.' });
-    }
-
-    user.password = undefined;
-    const token = generateToken({ id: user.id, email: user.email, role: user.role });
-    return res.json({ success: true, message: 'Login successful.', data: { user, token } });
-  } catch (error) {
-    console.error('Verify login code error:', error);
-    return res.status(500).json({ success: false, message: 'Unable to verify the sign-in code.' });
   }
 };
 
@@ -404,5 +298,4 @@ module.exports = {
   verifyEmail,
   requestPasswordReset,
   resetPassword,
-  verifyLoginOtp,
 };
