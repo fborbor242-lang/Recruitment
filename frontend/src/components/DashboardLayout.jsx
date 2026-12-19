@@ -13,7 +13,7 @@ export default function DashboardLayout({ children, navItems, title }) {
   return (
     <div className="min-h-screen bg-gray-50 flex">
       {/* Sidebar */}
-      <aside className={`fixed inset-y-0 left-0 z-50 w-60 bg-gradient-to-b from-primary-800 to-primary-900 shadow-lg transform transition-transform duration-200 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} lg:relative lg:translate-x-0 lg:flex lg:flex-col`}>
+      <aside className={`fixed inset-y-0 left-0 z-50 flex w-60 flex-col overflow-hidden bg-gradient-to-b from-primary-800 to-primary-900 shadow-lg transform transition-transform duration-200 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} lg:relative lg:translate-x-0`}>
         <div className="flex items-center justify-between p-5 border-b border-primary-700">
           <Link to="/" className="flex items-center gap-2 text-white font-bold text-lg transition-colors hover:text-primary-100">
             <Briefcase className="w-5 h-5" /> JobConnect
@@ -34,7 +34,7 @@ export default function DashboardLayout({ children, navItems, title }) {
           </div>
         </div>
 
-        <nav className="flex-1 p-3 overflow-y-auto">
+        <nav className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
           <ul className="space-y-0.5">
             {navItems.map(({ to, label, icon: Icon }) => (
               <li key={to}>
