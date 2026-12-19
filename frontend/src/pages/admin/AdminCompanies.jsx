@@ -126,21 +126,21 @@ export default function AdminCompanies({ verificationOnly = false }) {
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {companies.map((company) => (
-                  <tr key={company.id} className="align-top hover:bg-gray-50">
-                    <td className="px-4 py-4">
-                      <p className="font-medium text-gray-900">{company.name}</p>
-                      <p className="mt-1 text-xs text-gray-500">{company.industry || 'Organization'}</p>
-                      {company.verificationReason && <p className="mt-1 max-w-xs text-xs text-amber-700">{company.verificationReason}</p>}
-                      {company.verificationNotes && <p className="mt-1 max-w-xs text-xs text-gray-500">Internal: {company.verificationNotes}</p>}
+                  <tr key={company.id} className="align-middle hover:bg-gray-50">
+                    <td className="whitespace-nowrap px-4 py-4">
+                      <span className="font-medium text-gray-900">{company.name}</span>
+                      <span className="ml-2 text-xs text-gray-500">{company.industry || 'Organization'}</span>
+                      {company.verificationReason && <span className="ml-2 inline-block max-w-[12rem] truncate align-bottom text-xs text-amber-700" title={company.verificationReason}>Reason: {company.verificationReason}</span>}
+                      {company.verificationNotes && <span className="ml-2 inline-block max-w-[12rem] truncate align-bottom text-xs text-gray-500" title={company.verificationNotes}>Internal: {company.verificationNotes}</span>}
                     </td>
                     <td className="whitespace-nowrap px-4 py-4 text-gray-600">{new Date(company.createdAt).toLocaleDateString()}</td>
-                    <td className="px-4 py-4 text-gray-600">{company.user ? `${company.user.firstName} ${company.user.lastName}` : '—'}</td>
-                    <td className="break-all px-4 py-4 text-gray-600">{company.user?.email || '—'}</td>
-                    <td className="px-4 py-4 text-gray-600">{company.location || '—'}</td>
-                    <td className="px-4 py-4 text-gray-600">{company._count?.jobs || 0}</td>
-                    <td className="px-4 py-4"><StatusBadge status={company.status} /></td>
-                    <td className="px-4 py-4">
-                      <div className="flex min-w-32 flex-wrap gap-2">
+                    <td className="whitespace-nowrap px-4 py-4 text-gray-600">{company.user ? `${company.user.firstName} ${company.user.lastName}` : '—'}</td>
+                    <td className="whitespace-nowrap px-4 py-4 text-gray-600">{company.user?.email || '—'}</td>
+                    <td className="whitespace-nowrap px-4 py-4 text-gray-600">{company.location || '—'}</td>
+                    <td className="whitespace-nowrap px-4 py-4 text-gray-600">{company._count?.jobs || 0}</td>
+                    <td className="whitespace-nowrap px-4 py-4"><StatusBadge status={company.status} /></td>
+                    <td className="whitespace-nowrap px-4 py-4">
+                      <div className="flex min-w-max flex-nowrap gap-2">
                         {company.status !== 'VERIFIED' && (
                           <button
                             type="button"
