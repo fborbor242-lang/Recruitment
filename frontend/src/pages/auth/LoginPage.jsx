@@ -75,12 +75,6 @@ export default function LoginPage() {
           <Link to="/register" className="text-primary-600 font-medium hover:underline">Create account</Link>
         </p>
 
-        <div className="mt-6 p-3 bg-gray-50 rounded-lg text-xs text-gray-500">
-          <p className="font-semibold mb-1">Demo credentials:</p>
-          <p>Admin: admin@jobconnect.com / Admin@123</p>
-          <p>Employer: employer@techcorp.com / Employer@123</p>
-          <p>Seeker: seeker@example.com / Seeker@123</p>
-        </div>
       </div>
     </div>
   )
