@@ -29,26 +29,31 @@ const categoryImages = {
 export default function HomePage() {
   const navigate = useNavigate()
   const [search, setSearch] = useState('')
+  const [institution, setInstitution] = useState('')
   const [location, setLocation] = useState('')
+  const [category, setCategory] = useState('')
   const [stats, setStats] = useState(null)
   const [latestJobs, setLatestJobs] = useState([])
   const [categories, setCategories] = useState([])
   const [companies, setCompanies] = useState([])
+  const [jobsByLocation, setJobsByLocation] = useState([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [statsRes, jobsRes, catsRes, companiesRes] = await Promise.all([
+        const [statsRes, jobsRes, catsRes, companiesRes, locationsRes] = await Promise.all([
           api.get('/stats'),
           api.get('/stats/latest-jobs'),
           api.get('/stats/popular-categories'),
           api.get('/stats/featured-companies'),
+          api.get('/stats/jobs-by-location'),
         ])
         setStats(statsRes.data.data.stats)
         setLatestJobs(jobsRes.data.data.jobs)
         setCategories(catsRes.data.data.categories)
         setCompanies(companiesRes.data.data.companies)
+        setJobsByLocation(locationsRes.data.data.locations)
       } catch (err) {
         console.error('Homepage data error:', err)
       } finally {
@@ -62,7 +67,9 @@ export default function HomePage() {
     e.preventDefault()
     const params = new URLSearchParams()
     if (search) params.set('search', search)
+    if (institution) params.set('institution', institution)
     if (location) params.set('location', location)
+    if (category) params.set('category', category)
     navigate(`/jobs?${params.toString()}`)
   }
 
@@ -74,35 +81,54 @@ export default function HomePage() {
       <section className="bg-gradient-to-br from-primary-700 via-primary-600 to-primary-800 text-white py-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
           <h1 className="text-4xl md:text-5xl font-bold mb-4 leading-tight">
-            Find Your <span className="text-primary-200">Dream Job</span>
+            Discover Great <span className="text-primary-200">Job Opportunities</span>
           </h1>
           <p className="text-primary-100 text-lg mb-10 max-w-2xl mx-auto">
-            Connect with top employers. Browse thousands of job opportunities tailored for you.
+            Connect with trusted institutions and start your career journey today.
           </p>
 
           {/* Search box */}
-          <form onSubmit={handleSearch} className="bg-white rounded-2xl shadow-xl p-2 max-w-3xl mx-auto flex flex-col sm:flex-row gap-2">
-            <div className="flex-1 flex items-center gap-2 px-4">
+          <form onSubmit={handleSearch} className="bg-white rounded-2xl shadow-xl p-3 max-w-5xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+            <div className="flex items-center gap-2 px-3">
               <Search className="w-5 h-5 text-gray-400 flex-shrink-0" />
               <input
                 type="text"
-                placeholder="Job title, keywords..."
+                placeholder="Job title or keyword"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="w-full py-2 text-gray-800 outline-none text-sm"
               />
             </div>
-            <div className="flex items-center gap-2 px-4 border-l border-gray-200">
+            <div className="flex items-center gap-2 px-3">
+              <Building2 className="w-5 h-5 text-gray-400 flex-shrink-0" />
+              <input
+                type="text"
+                placeholder="Institution"
+                value={institution}
+                onChange={(e) => setInstitution(e.target.value)}
+                className="w-full py-2 text-gray-800 outline-none text-sm"
+              />
+            </div>
+            <div className="flex items-center gap-2 px-3">
               <MapPin className="w-5 h-5 text-gray-400 flex-shrink-0" />
               <input
                 type="text"
-                placeholder="Location..."
+                placeholder="Location in Liberia"
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
                 className="w-full py-2 text-gray-800 outline-none text-sm"
               />
             </div>
-            <button type="submit" className="btn-primary px-6 py-2.5 rounded-xl whitespace-nowrap">
+            <select
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              className="w-full px-3 py-2 text-gray-600 text-sm rounded-lg outline-none"
+              aria-label="Job category"
+            >
+              <option value="">All categories</option>
+              {categories.map((item) => <option key={item.id} value={item.slug}>{item.name}</option>)}
+            </select>
+            <button type="submit" className="btn-primary px-5 py-2.5 rounded-xl whitespace-nowrap">
               Search Jobs
             </button>
           </form>
@@ -112,7 +138,7 @@ export default function HomePage() {
             <div className="mt-12 grid grid-cols-2 md:grid-cols-4 gap-6 max-w-3xl mx-auto">
               {[
                 { label: 'Live Jobs', value: stats.totalJobs.toLocaleString(), icon: Briefcase },
-                { label: 'Companies', value: stats.totalCompanies.toLocaleString(), icon: Building2 },
+                { label: 'Institutions', value: stats.totalCompanies.toLocaleString(), icon: Building2 },
                 { label: 'Job Seekers', value: stats.totalSeekers.toLocaleString(), icon: Users },
                 { label: 'Categories', value: stats.totalCategories, icon: TrendingUp },
               ].map(({ label, value, icon: Icon }) => (
@@ -127,7 +153,7 @@ export default function HomePage() {
       </section>
 
       {/* Popular Categories */}
-      <section className="py-16 bg-white">
+      <section id="categories" className="py-16 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-end mb-8">
             <div>
@@ -169,6 +195,28 @@ export default function HomePage() {
         </div>
       </section>
 
+      {jobsByLocation.length > 0 && (
+        <section className="py-14 bg-white">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <h2 className="text-2xl font-bold text-gray-900">Jobs by Location</h2>
+            <p className="text-gray-600 mt-1 mb-6">Explore current vacancies across Liberia.</p>
+            <div className="flex flex-wrap gap-3">
+              {jobsByLocation.map(({ location: jobLocation, jobs }) => (
+                <Link
+                  key={jobLocation}
+                  to={`/jobs?location=${encodeURIComponent(jobLocation)}`}
+                  className="inline-flex items-center gap-2 rounded-full border border-primary-100 bg-primary-50 px-4 py-2 text-sm text-primary-800 hover:border-primary-300 hover:bg-primary-100 transition-colors"
+                >
+                  <MapPin className="w-4 h-4" aria-hidden="true" />
+                  <span>{jobLocation}</span>
+                  <span className="text-primary-600">{jobs}</span>
+                </Link>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* Latest Jobs */}
       <section className="py-16 bg-gray-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -197,7 +245,7 @@ export default function HomePage() {
       {companies.length > 0 && (
         <section className="py-16 bg-white">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <h2 className="text-2xl font-bold text-gray-900 mb-2">Featured Companies</h2>
+            <h2 className="text-2xl font-bold text-gray-900 mb-2">Featured Institutions</h2>
             <p className="text-gray-500 mb-8">Top employers actively hiring</p>
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
               {companies.map((company) => (
@@ -218,11 +266,37 @@ export default function HomePage() {
         </section>
       )}
 
+      <section className="py-16 bg-primary-50">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-8">
+            <div>
+              <h2 className="text-2xl font-bold text-gray-900">Career Resources</h2>
+              <p className="text-gray-600 mt-1">Prepare strong applications and search safely.</p>
+            </div>
+            <Link to="/career-resources" className="text-primary-700 text-sm font-semibold hover:underline inline-flex items-center gap-1">
+              View guidance <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-3">
+            {[
+              ['Prepare your CV', 'Organize your experience and make your strengths easy to see.'],
+              ['Apply thoughtfully', 'Match your application to the vacancy and follow its instructions.'],
+              ['Search safely', 'Protect your personal information and be cautious of requests for payment.'],
+            ].map(([title, description]) => (
+              <Link key={title} to="/career-resources" className="bg-white border border-primary-100 rounded-xl p-5 hover:shadow-sm transition-shadow">
+                <h3 className="font-semibold text-gray-900">{title}</h3>
+                <p className="text-sm text-gray-600 mt-2">{description}</p>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* CTA */}
-      <section className="bg-primary-600 py-16">
+      <section className="bg-primary-700 py-16">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 text-center text-white">
           <h2 className="text-3xl font-bold mb-4">Ready to Get Started?</h2>
-          <p className="text-primary-100 mb-8 text-lg">Join thousands of professionals and companies on JobConnect.</p>
+          <p className="text-primary-100 mb-8 text-lg">Find your next opportunity or recruit talent for your institution.</p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Link to="/register" className="bg-white text-primary-700 font-semibold px-8 py-3 rounded-xl hover:bg-primary-50 transition-colors">
               Find a Job

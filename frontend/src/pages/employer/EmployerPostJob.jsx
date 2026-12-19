@@ -11,14 +11,14 @@ const navItems = [
   { to: '/employer/profile', label: 'Company Profile', icon: Building2 },
 ]
 
-const JOB_TYPES = ['FULL_TIME', 'PART_TIME', 'CONTRACT', 'INTERNSHIP', 'REMOTE', 'FREELANCE']
+const JOB_TYPES = ['FULL_TIME', 'PART_TIME', 'CONTRACT', 'TEMPORARY', 'INTERNSHIP', 'APPRENTICESHIP', 'VOLUNTEER', 'REMOTE', 'FREELANCE']
 
 export default function EmployerPostJob() {
   const navigate = useNavigate()
   const [categories, setCategories] = useState([])
   const [form, setForm] = useState({
     title: '', description: '', requirements: '', benefits: '', location: '',
-    jobType: 'FULL_TIME', salaryMin: '', salaryMax: '', currency: 'USD',
+    jobType: 'FULL_TIME', salaryMin: '', salaryMax: '', currency: 'LRD',
     deadline: '', categoryId: '', isRemote: false,
   })
   const [loading, setLoading] = useState(false)
@@ -73,7 +73,7 @@ export default function EmployerPostJob() {
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Location *</label>
-              <input type="text" required value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} className="input-field" placeholder="e.g. New York, NY" />
+              <input type="text" required value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} className="input-field" placeholder="e.g. Monrovia, Liberia" />
             </div>
 
             <div className="grid grid-cols-3 gap-3">
@@ -88,7 +88,7 @@ export default function EmployerPostJob() {
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Currency</label>
                 <select value={form.currency} onChange={(e) => setForm({ ...form, currency: e.target.value })} className="input-field">
-                  {['USD', 'EUR', 'GBP', 'ETB', 'CAD'].map((c) => <option key={c}>{c}</option>)}
+                  {['LRD', 'USD', 'EUR', 'GBP', 'CAD'].map((c) => <option key={c}>{c}</option>)}
                 </select>
               </div>
             </div>

@@ -28,7 +28,7 @@ export default function AdminJobs() {
     setLoading(true)
     try {
       const params = { page, limit: 15, ...(statusFilter && { status: statusFilter }) }
-      const res = await api.get('/jobs', { params })
+      const res = await api.get('/jobs/admin', { params })
       setJobs(res.data.data.jobs)
       setPagination(res.data.data.pagination)
     } finally { setLoading(false) }

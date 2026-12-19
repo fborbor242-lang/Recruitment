@@ -3,27 +3,75 @@ const prisma = require('../utils/prisma');
 // GET /api/jobs (public)
 const getJobs = async (req, res) => {
   try {
-    const {
-      page = 1, limit = 10, search, category, location,
-      jobType, status = 'APPROVED', companyId,
-    } = req.query;
+    const { search, keyword, institution, category, location, jobType, companyId, sortBy } = req.query;
+    const isAdminRequest = req.user?.role === 'ADMIN';
+    const page = Number(req.query.page || 1);
+    const limit = Number(req.query.limit || 10);
+    const minSalary = req.query.minSalary === undefined ? undefined : Number(req.query.minSalary);
+    const maxSalary = req.query.maxSalary === undefined ? undefined : Number(req.query.maxSalary);
+    const remote = req.query.remote;
 
-    const skip = (parseInt(page) - 1) * parseInt(limit);
+    if (!Number.isInteger(page) || page < 1 || !Number.isInteger(limit) || limit < 1 || limit > 50) {
+      return res.status(400).json({ success: false, message: 'Page must be positive and limit must be between 1 and 50.' });
+    }
+
+    if ((minSalary !== undefined && (!Number.isFinite(minSalary) || minSalary < 0))
+      || (maxSalary !== undefined && (!Number.isFinite(maxSalary) || maxSalary < 0))) {
+      return res.status(400).json({ success: false, message: 'Salary filters must be non-negative numbers.' });
+    }
+
+    if (remote !== undefined && remote !== 'true' && remote !== 'false') {
+      return res.status(400).json({ success: false, message: 'Remote filter must be true or false.' });
+    }
+
+    const validJobTypes = ['FULL_TIME', 'PART_TIME', 'CONTRACT', 'INTERNSHIP', 'REMOTE', 'FREELANCE', 'TEMPORARY', 'APPRENTICESHIP', 'VOLUNTEER'];
+    if (jobType && !validJobTypes.includes(jobType)) {
+      return res.status(400).json({ success: false, message: 'Invalid employment type.' });
+    }
+
+    const status = isAdminRequest ? req.query.status : 'APPROVED';
+    const filters = [];
+    if (!isAdminRequest) {
+      filters.push({ OR: [{ deadline: null }, { deadline: { gte: new Date() } }] });
+      filters.push({ company: { isVerified: true } });
+    }
+
+    const query = search || keyword;
+    if (query) {
+      filters.push({
+        OR: [
+          { title: { contains: query, mode: 'insensitive' } },
+          { description: { contains: query, mode: 'insensitive' } },
+          { requirements: { contains: query, mode: 'insensitive' } },
+          { location: { contains: query, mode: 'insensitive' } },
+        ],
+      });
+    }
 
     const where = {
-      status,
-      ...(search && {
-        OR: [
-          { title: { contains: search, mode: 'insensitive' } },
-          { description: { contains: search, mode: 'insensitive' } },
-          { location: { contains: search, mode: 'insensitive' } },
-        ],
-      }),
+      ...(status && { status }),
       ...(category && { category: { slug: category } }),
       ...(location && { location: { contains: location, mode: 'insensitive' } }),
       ...(jobType && { jobType }),
       ...(companyId && { companyId }),
+      ...(institution && { company: { name: { contains: institution, mode: 'insensitive' } } }),
+      ...(remote !== undefined && { isRemote: remote === 'true' }),
+      ...(minSalary !== undefined && { salaryMax: { gte: minSalary } }),
+      ...(maxSalary !== undefined && { salaryMin: { lte: maxSalary } }),
+      ...(filters.length > 0 && { AND: filters }),
     };
+
+    const sortOrders = {
+      newest: { createdAt: 'desc' },
+      oldest: { createdAt: 'asc' },
+      'salary-low': { salaryMin: 'asc' },
+      'salary-high': { salaryMin: 'desc' },
+    };
+    if (sortBy && !sortOrders[sortBy]) {
+      return res.status(400).json({ success: false, message: 'Invalid sort order.' });
+    }
+    const orderBy = sortOrders[sortBy] || sortOrders.newest;
+    const skip = (page - 1) * limit;
 
     const [jobs, total] = await Promise.all([
       prisma.job.findMany({
@@ -33,9 +81,9 @@ const getJobs = async (req, res) => {
           category: { select: { id: true, name: true, slug: true } },
           _count: { select: { applications: true } },
         },
-        orderBy: { createdAt: 'desc' },
+        orderBy,
         skip,
-        take: parseInt(limit),
+        take: limit,
       }),
       prisma.job.count({ where }),
     ]);
@@ -45,8 +93,8 @@ const getJobs = async (req, res) => {
       data: {
         jobs,
         pagination: {
-          page: parseInt(page),
-          limit: parseInt(limit),
+          page,
+          limit,
           total,
           pages: Math.ceil(total / parseInt(limit)),
         },
@@ -63,8 +111,13 @@ const getJobById = async (req, res) => {
   try {
     const { id } = req.params;
 
-    const job = await prisma.job.findUnique({
-      where: { id },
+    const job = await prisma.job.findFirst({
+      where: {
+        id,
+        status: 'APPROVED',
+        OR: [{ deadline: null }, { deadline: { gte: new Date() } }],
+        company: { isVerified: true },
+      },
       include: {
         company: { select: { id: true, name: true, logoUrl: true, location: true, industry: true, website: true, description: true } },
         category: true,

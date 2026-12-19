@@ -10,6 +10,7 @@ import CompaniesPage from './pages/public/CompaniesPage'
 import CompanyDetailPage from './pages/public/CompanyDetailPage'
 import AboutPage from './pages/public/AboutPage'
 import ContactPage from './pages/public/ContactPage'
+import CareerResourcesPage from './pages/public/CareerResourcesPage'
 import LoginPage from './pages/auth/LoginPage'
 import RegisterPage from './pages/auth/RegisterPage'
 
@@ -55,6 +56,7 @@ function App() {
           <Route path="/companies/:id" element={<CompanyDetailPage />} />
           <Route path="/about" element={<AboutPage />} />
           <Route path="/contact" element={<ContactPage />} />
+          <Route path="/career-resources" element={<CareerResourcesPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
 

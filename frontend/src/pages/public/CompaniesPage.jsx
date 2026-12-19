@@ -43,12 +43,12 @@ export default function CompaniesPage() {
       <Navbar />
       <div className="bg-primary-700 text-white py-10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <h1 className="text-3xl font-bold mb-2">Companies</h1>
-          <p className="text-primary-200 mb-6">Explore top employers and discover opportunities</p>
+          <h1 className="text-3xl font-bold mb-2">Institutions</h1>
+          <p className="text-primary-200 mb-6">Explore organizations hiring across Liberia</p>
           <form onSubmit={handleSearch} className="flex gap-2 max-w-md">
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-              <input type="text" placeholder="Search companies..." value={search} onChange={(e) => setSearch(e.target.value)}
+              <input type="text" placeholder="Search institutions..." value={search} onChange={(e) => setSearch(e.target.value)}
                 className="w-full pl-10 pr-4 py-2.5 rounded-xl text-gray-800 text-sm outline-none" />
             </div>
             <button type="submit" className="bg-white text-primary-700 font-semibold px-5 py-2.5 rounded-xl hover:bg-gray-100">Search</button>
@@ -60,10 +60,10 @@ export default function CompaniesPage() {
         {loading ? (
           <div className="flex justify-center py-20"><LoadingSpinner /></div>
         ) : companies.length === 0 ? (
-          <div className="text-center py-20 text-gray-400">No companies found.</div>
+          <div className="text-center py-20 text-gray-400">No institutions found.</div>
         ) : (
           <>
-            <p className="text-gray-500 text-sm mb-5">{pagination.total || 0} companies</p>
+            <p className="text-gray-500 text-sm mb-5">{pagination.total || 0} institutions</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
               {companies.map((company) => (
                 <Link key={company.id} to={`/companies/${company.id}`}

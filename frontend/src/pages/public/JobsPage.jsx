@@ -7,7 +7,7 @@ import JobCard from '../../components/JobCard'
 import LoadingSpinner from '../../components/LoadingSpinner'
 import api from '../../lib/axios'
 
-const JOB_TYPES = ['FULL_TIME', 'PART_TIME', 'CONTRACT', 'INTERNSHIP', 'REMOTE', 'FREELANCE']
+const JOB_TYPES = ['FULL_TIME', 'PART_TIME', 'CONTRACT', 'TEMPORARY', 'INTERNSHIP', 'APPRENTICESHIP', 'VOLUNTEER', 'REMOTE', 'FREELANCE']
 
 export default function JobsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -17,9 +17,14 @@ export default function JobsPage() {
   const [loading, setLoading] = useState(true)
 
   const [search, setSearch] = useState(searchParams.get('search') || '')
+  const [institution, setInstitution] = useState(searchParams.get('institution') || '')
   const [location, setLocation] = useState(searchParams.get('location') || '')
   const [category, setCategory] = useState(searchParams.get('category') || '')
   const [jobType, setJobType] = useState(searchParams.get('jobType') || '')
+  const [sortBy, setSortBy] = useState(searchParams.get('sortBy') || 'newest')
+  const [remote, setRemote] = useState(searchParams.get('remote') || '')
+  const [minSalary, setMinSalary] = useState(searchParams.get('minSalary') || '')
+  const [maxSalary, setMaxSalary] = useState(searchParams.get('maxSalary') || '')
   const [page, setPage] = useState(1)
 
   useEffect(() => {
@@ -28,21 +33,37 @@ export default function JobsPage() {
 
   useEffect(() => {
     fetchJobs()
-  }, [page, category, jobType])
+  }, [page, category, jobType, sortBy, remote, minSalary, maxSalary])
 
-  const fetchJobs = async (s = search, l = location) => {
+  const fetchJobs = async (filters = {}) => {
     setLoading(true)
     try {
-      const params = { page, limit: 9 }
-      if (s) params.search = s
-      if (l) params.location = l
-      if (category) params.category = category
-      if (jobType) params.jobType = jobType
+      const current = {
+        page: filters.page ?? page,
+        search: filters.search ?? search,
+        institution: filters.institution ?? institution,
+        location: filters.location ?? location,
+        category: filters.category ?? category,
+        jobType: filters.jobType ?? jobType,
+        sortBy: filters.sortBy ?? sortBy,
+        remote: filters.remote ?? remote,
+        minSalary: filters.minSalary ?? minSalary,
+        maxSalary: filters.maxSalary ?? maxSalary,
+      }
+      const params = { page: current.page, limit: 9, sortBy: current.sortBy }
+      if (current.search) params.search = current.search
+      if (current.institution) params.institution = current.institution
+      if (current.location) params.location = current.location
+      if (current.category) params.category = current.category
+      if (current.jobType) params.jobType = current.jobType
+      if (current.remote) params.remote = current.remote
+      if (current.minSalary) params.minSalary = current.minSalary
+      if (current.maxSalary) params.maxSalary = current.maxSalary
       const res = await api.get('/jobs', { params })
       setJobs(res.data.data.jobs)
       setPagination(res.data.data.pagination)
     } catch (err) {
-      console.error(err)
+      console.error('Job search error:', err)
     } finally {
       setLoading(false)
     }
@@ -51,15 +72,35 @@ export default function JobsPage() {
   const handleSearch = (e) => {
     e.preventDefault()
     setPage(1)
-    fetchJobs(search, location)
+    fetchJobs({ page: 1 })
   }
 
   const clearFilters = () => {
-    setSearch(''); setLocation(''); setCategory(''); setJobType(''); setPage(1)
-    setTimeout(() => fetchJobs('', ''), 0)
+    setSearch('')
+    setInstitution('')
+    setLocation('')
+    setCategory('')
+    setJobType('')
+    setSortBy('newest')
+    setRemote('')
+    setMinSalary('')
+    setMaxSalary('')
+    setPage(1)
+    fetchJobs({
+      page: 1,
+      search: '',
+      institution: '',
+      location: '',
+      category: '',
+      jobType: '',
+      sortBy: 'newest',
+      remote: '',
+      minSalary: '',
+      maxSalary: '',
+    })
   }
 
-  const hasFilters = search || location || category || jobType
+  const hasFilters = search || institution || location || category || jobType || remote || minSalary || maxSalary
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -69,7 +110,7 @@ export default function JobsPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <h1 className="text-3xl font-bold mb-2">Browse Jobs</h1>
           <p className="text-primary-200">Find your perfect opportunity</p>
-          <form onSubmit={handleSearch} className="mt-6 flex flex-col sm:flex-row gap-2">
+          <form onSubmit={handleSearch} className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
             <div className="flex-1 relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
               <input
@@ -79,11 +120,16 @@ export default function JobsPage() {
               />
             </div>
             <input
+              type="text" placeholder="Institution..."
+              value={institution} onChange={(e) => setInstitution(e.target.value)}
+              className="px-4 py-2.5 rounded-xl border-0 text-gray-800 text-sm outline-none"
+            />
+            <input
               type="text" placeholder="Location..."
               value={location} onChange={(e) => setLocation(e.target.value)}
               className="sm:w-48 px-4 py-2.5 rounded-xl border-0 text-gray-800 text-sm outline-none"
             />
-            <button type="submit" className="bg-white text-primary-700 font-semibold px-6 py-2.5 rounded-xl hover:bg-gray-100 transition-colors">Search</button>
+            <button type="submit" className="bg-white text-primary-700 font-semibold px-6 py-2.5 rounded-xl hover:bg-gray-100 transition-colors">Search Jobs</button>
           </form>
         </div>
       </div>
@@ -121,15 +167,41 @@ export default function JobsPage() {
                   )}
                 </div>
               </div>
+
+              <div className="mt-5">
+                <label htmlFor="work-arrangement" className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2 block">Work Arrangement</label>
+                <select id="work-arrangement" value={remote} onChange={(e) => { setRemote(e.target.value); setPage(1) }} className="input-field text-sm py-1.5">
+                  <option value="">All arrangements</option>
+                  <option value="true">Remote</option>
+                  <option value="false">On-site</option>
+                </select>
+              </div>
+
+              <div className="mt-5">
+                <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2 block">Salary range</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <input aria-label="Minimum salary" type="number" min="0" placeholder="Min" value={minSalary} onChange={(e) => { setMinSalary(e.target.value); setPage(1) }} className="input-field text-sm py-1.5" />
+                  <input aria-label="Maximum salary" type="number" min="0" placeholder="Max" value={maxSalary} onChange={(e) => { setMaxSalary(e.target.value); setPage(1) }} className="input-field text-sm py-1.5" />
+                </div>
+              </div>
             </div>
           </aside>
 
           {/* Job listing */}
           <main className="flex-1">
-            <div className="flex justify-between items-center mb-5">
+            <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 mb-5">
               <p className="text-gray-600 text-sm">
                 {loading ? 'Loading...' : `${pagination.total || 0} jobs found`}
               </p>
+              <label className="flex items-center gap-2 text-sm text-gray-600">
+                Sort by
+                <select value={sortBy} onChange={(e) => { setSortBy(e.target.value); setPage(1) }} className="input-field py-1.5">
+                  <option value="newest">Newest</option>
+                  <option value="oldest">Oldest</option>
+                  <option value="salary-high">Highest salary</option>
+                  <option value="salary-low">Lowest salary</option>
+                </select>
+              </label>
             </div>
 
             {loading ? (

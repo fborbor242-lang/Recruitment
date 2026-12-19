@@ -3,6 +3,7 @@ const { getJobs, getJobById, createJob, updateJob, deleteJob, updateJobStatus, g
 const { authenticate, authorize } = require('../middleware/auth');
 
 // Public routes
+router.get('/admin', authenticate, authorize('ADMIN'), getJobs);
 router.get('/', getJobs);
 router.get('/employer/my-jobs', authenticate, authorize('EMPLOYER'), getMyJobs);
 router.get('/:id', getJobById);

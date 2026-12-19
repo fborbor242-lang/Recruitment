@@ -11,15 +11,31 @@ export default function CompanyDetailPage() {
   const { id } = useParams()
   const [company, setCompany] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [unavailable, setUnavailable] = useState(false)
 
   useEffect(() => {
+    setCompany(null)
+    setLoading(true)
+    setUnavailable(false)
     api.get(`/companies/${id}`)
       .then((res) => setCompany(res.data.data.company))
+      .catch((err) => setUnavailable(err.response?.status === 404))
       .finally(() => setLoading(false))
   }, [id])
 
   if (loading) return <div className="min-h-screen flex flex-col"><Navbar /><div className="flex-1 flex items-center justify-center"><LoadingSpinner /></div></div>
-  if (!company) return null
+  if (!company) {
+    return (
+      <div className="min-h-screen flex flex-col">
+        <Navbar />
+        <main className="flex-1 flex flex-col items-center justify-center px-4 text-center">
+          <p className="text-gray-600">{unavailable ? 'This institution is unavailable or has not been verified.' : 'Institution details could not be loaded.'}</p>
+          <Link to="/companies" className="mt-4 text-primary-600 hover:underline">Browse institutions</Link>
+        </main>
+        <Footer />
+      </div>
+    )
+  }
 
   return (
     <div className="min-h-screen flex flex-col">

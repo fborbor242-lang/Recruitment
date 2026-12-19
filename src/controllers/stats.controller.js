@@ -1,11 +1,17 @@
 const prisma = require('../utils/prisma');
 
+const activeVacancyWhere = () => ({
+  status: 'APPROVED',
+  OR: [{ deadline: null }, { deadline: { gte: new Date() } }],
+  company: { isVerified: true },
+});
+
 // GET /api/stats - Public stats for homepage
 const getPublicStats = async (req, res) => {
   try {
     const [totalJobs, totalCompanies, totalSeekers, totalCategories] = await Promise.all([
-      prisma.job.count({ where: { status: 'APPROVED' } }),
-      prisma.company.count(),
+      prisma.job.count({ where: activeVacancyWhere() }),
+      prisma.company.count({ where: { isVerified: true } }),
       prisma.user.count({ where: { role: 'JOB_SEEKER' } }),
       prisma.jobCategory.count({ where: { isActive: true } }),
     ]);
@@ -23,7 +29,7 @@ const getPublicStats = async (req, res) => {
 const getLatestJobs = async (req, res) => {
   try {
     const jobs = await prisma.job.findMany({
-      where: { status: 'APPROVED' },
+      where: activeVacancyWhere(),
       include: {
         company: { select: { id: true, name: true, logoUrl: true, location: true } },
         category: { select: { name: true, slug: true } },
@@ -42,7 +48,7 @@ const getPopularCategories = async (req, res) => {
   try {
     const categories = await prisma.jobCategory.findMany({
       where: { isActive: true },
-      include: { _count: { select: { jobs: { where: { status: 'APPROVED' } } } } },
+      include: { _count: { select: { jobs: { where: activeVacancyWhere() } } } },
       orderBy: { jobs: { _count: 'desc' } },
       take: 8,
     });
@@ -57,7 +63,7 @@ const getFeaturedCompanies = async (req, res) => {
   try {
     const companies = await prisma.company.findMany({
       where: { isVerified: true },
-      include: { _count: { select: { jobs: { where: { status: 'APPROVED' } } } } },
+      include: { _count: { select: { jobs: { where: activeVacancyWhere() } } } },
       take: 6,
       orderBy: { jobs: { _count: 'desc' } },
     });
@@ -67,4 +73,29 @@ const getFeaturedCompanies = async (req, res) => {
   }
 };
 
-module.exports = { getPublicStats, getLatestJobs, getPopularCategories, getFeaturedCompanies };
+const getJobsByLocation = async (req, res) => {
+  try {
+    const locations = await prisma.job.groupBy({
+      by: ['location'],
+      where: activeVacancyWhere(),
+      _count: { _all: true },
+      orderBy: [{ _count: { location: 'desc' } }, { location: 'asc' }],
+      take: 8,
+    });
+
+    return res.json({
+      success: true,
+      data: {
+        locations: locations.map(({ location, _count }) => ({
+          location,
+          jobs: _count._all,
+        })),
+      },
+    });
+  } catch (error) {
+    console.error('Get jobs by location error:', error);
+    return res.status(500).json({ success: false, message: 'Failed to fetch job locations.' });
+  }
+};
+
+module.exports = { getPublicStats, getLatestJobs, getPopularCategories, getFeaturedCompanies, getJobsByLocation };

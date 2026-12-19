@@ -22,9 +22,12 @@ export default function Navbar() {
   }
 
   const navLinks = [
-    { to: '/jobs', label: 'Browse Jobs' },
-    { to: '/companies', label: 'Companies' },
-    { to: '/about', label: 'About' },
+    { to: '/', label: 'Home' },
+    { to: '/jobs', label: 'Find Jobs' },
+    { to: '/companies', label: 'Institutions' },
+    { to: '/#categories', label: 'Categories' },
+    { to: '/career-resources', label: 'Career Resources' },
+    { to: '/about', label: 'About Us' },
     { to: '/contact', label: 'Contact' },
   ]
 
@@ -35,7 +38,7 @@ export default function Navbar() {
           {/* Logo */}
           <Link to="/" className="flex items-center gap-2 text-primary-600 font-bold text-xl">
             <Briefcase className="w-6 h-6" />
-            <span>JobConnect</span>
+            <span>Liberia Job Portal</span>
           </Link>
 
           {/* Desktop nav links */}
@@ -44,6 +47,7 @@ export default function Navbar() {
               <NavLink
                 key={link.to}
                 to={link.to}
+                end={link.to === '/'}
                 className={({ isActive }) =>
                   `text-sm font-medium transition-colors ${isActive ? 'text-primary-600' : 'text-gray-600 hover:text-primary-600'}`
                 }
@@ -97,7 +101,10 @@ export default function Navbar() {
                 <Link to="/login" className="text-sm font-medium text-gray-600 hover:text-primary-600 transition-colors">
                   Login
                 </Link>
-                <Link to="/register" className="btn-primary text-sm py-2 px-4">
+                <Link to="/register" className="text-sm font-medium text-gray-600 hover:text-primary-700 transition-colors">
+                  Register
+                </Link>
+                <Link to="/register?role=EMPLOYER" className="btn-primary text-sm py-2 px-4">
                   Post a Job
                 </Link>
               </>
@@ -115,7 +122,7 @@ export default function Navbar() {
       {menuOpen && (
         <div className="md:hidden border-t border-gray-100 bg-white px-4 py-4 space-y-3">
           {navLinks.map((link) => (
-            <NavLink key={link.to} to={link.to} className="block text-sm font-medium text-gray-700" onClick={() => setMenuOpen(false)}>
+            <NavLink key={link.to} to={link.to} end={link.to === '/'} className="block text-sm font-medium text-gray-700" onClick={() => setMenuOpen(false)}>
               {link.label}
             </NavLink>
           ))}

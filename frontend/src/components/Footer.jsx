@@ -11,10 +11,10 @@ export default function Footer() {
           <div className="col-span-1 md:col-span-2">
             <div className="flex items-center gap-2 text-white font-bold text-xl mb-4">
               <Briefcase className="w-6 h-6 text-primary-400" />
-              <span>JobConnect</span>
+              <span>Liberia Job Portal</span>
             </div>
             <p className="text-gray-400 text-sm leading-relaxed mb-4">
-              Connecting talented professionals with top employers. Find your next opportunity or hire the best talent today.
+              Connecting job seekers with trusted institutions across Liberia.
             </p>
             <div className="flex gap-3">
               <a href="#" className="w-9 h-9 bg-gray-800 rounded-lg flex items-center justify-center hover:bg-primary-600 transition-colors">
@@ -33,7 +33,7 @@ export default function Footer() {
           <div>
             <h3 className="text-white font-semibold mb-4">Quick Links</h3>
             <ul className="space-y-2 text-sm">
-              {[['/', 'Home'], ['/jobs', 'Browse Jobs'], ['/companies', 'Companies'], ['/about', 'About Us'], ['/contact', 'Contact']].map(([to, label]) => (
+              {[['/', 'Home'], ['/jobs', 'Find Jobs'], ['/companies', 'Institutions'], ['/#categories', 'Categories'], ['/career-resources', 'Career Resources'], ['/about', 'About Us'], ['/contact', 'Contact']].map(([to, label]) => (
                 <li key={to}>
                   <Link to={to} className="hover:text-primary-400 transition-colors">{label}</Link>
                 </li>
@@ -53,7 +53,7 @@ export default function Footer() {
         </div>
       </div>
       <div className="border-t border-gray-800 py-4 text-center text-sm text-gray-500">
-        © {new Date().getFullYear()} JobConnect. All rights reserved.
+        © {new Date().getFullYear()} Liberia Job Portal. All rights reserved.
       </div>
     </footer>
   )
