@@ -134,26 +134,28 @@ export default function AdminJobs({ featuredOnly = false }) {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[58rem] text-sm">
-              <thead><tr className="text-left text-gray-500 border-b border-gray-100">
-                <th className="pb-3 font-medium">Title</th>
-                <th className="pb-3 font-medium">Institution</th>
-                <th className="pb-3 font-medium">Category</th>
-                <th className="pb-3 font-medium">Deadline</th>
-                <th className="pb-3 font-medium">Status</th>
-                <th className="pb-3 font-medium">Actions</th>
-              </tr></thead>
+              <thead className="sticky top-0 z-10 bg-gradient-to-r from-primary-800 to-primary-900">
+                <tr className="border-b border-primary-700 text-left text-xs uppercase tracking-wide text-white">
+                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">Title</th>
+                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">Institution</th>
+                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">Category</th>
+                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">Deadline</th>
+                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">Status</th>
+                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">Actions</th>
+                </tr>
+              </thead>
               <tbody className="divide-y divide-gray-50">
                 {jobs.map((job) => (
                   <tr key={job.id} className="hover:bg-gray-50">
-                    <td className="py-3 font-medium text-gray-900">
+                    <td className="whitespace-nowrap px-4 py-3 font-medium text-gray-900">
                       {job.title}
                       {job.isFeatured && <span className="ml-2 rounded-full bg-cyan-50 px-2 py-0.5 text-[10px] font-semibold text-cyan-800">Featured</span>}
                     </td>
-                    <td className="py-3 text-gray-500">{job.company?.name}</td>
-                    <td className="py-3 text-gray-500">{job.category?.name}</td>
-                    <td className="py-3 text-gray-500">{job.deadline ? new Date(job.deadline).toLocaleDateString() : 'No deadline'}</td>
-                    <td className="py-3"><StatusBadge status={job.status} /></td>
-                    <td className="py-3">
+                    <td className="whitespace-nowrap px-4 py-3 text-gray-500">{job.company?.name}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-gray-500">{job.category?.name}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-gray-500">{job.deadline ? new Date(job.deadline).toLocaleDateString() : 'No deadline'}</td>
+                    <td className="whitespace-nowrap px-4 py-3"><StatusBadge status={job.status} /></td>
+                    <td className="whitespace-nowrap px-4 py-3">
                       <div className="flex items-center gap-2">
                         {job.status === 'APPROVED' && (
                           <Link to={`/jobs/${job.id}`} className="text-gray-400 hover:text-blue-600" title="View public vacancy"><Eye className="w-4 h-4" /></Link>

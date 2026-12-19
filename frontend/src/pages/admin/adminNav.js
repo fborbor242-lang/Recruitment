@@ -11,7 +11,6 @@ import {
   Palette,
   LayoutDashboard,
   ScrollText,
-  ShieldCheck,
   Star,
   Tag,
   Users,
@@ -22,7 +21,6 @@ import {
 export const adminNav = [
   { to: '/admin', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/admin/companies', label: 'Institutions', icon: Building2 },
-  { to: '/admin/verification', label: 'Institution Verification', icon: ShieldCheck },
   { to: '/admin/jobs', label: 'Job Vacancies', icon: Briefcase },
   { to: '/admin/featured', label: 'Featured Vacancies', icon: Star },
   { to: '/admin/seekers', label: 'Job Seekers', icon: Users },

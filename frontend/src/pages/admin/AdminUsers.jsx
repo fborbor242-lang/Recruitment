@@ -80,30 +80,32 @@ export default function AdminUsers({ initialRole = '' }) {
 
         {loading ? <div className="flex justify-center py-16"><LoadingSpinner /></div> : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead><tr className="text-left text-gray-500 border-b border-gray-100">
-                <th className="pb-3 font-medium">Name</th>
-                <th className="pb-3 font-medium">Email</th>
-                <th className="pb-3 font-medium">Role</th>
-                <th className="pb-3 font-medium">Status</th>
-                <th className="pb-3 font-medium">Joined</th>
-                <th className="pb-3 font-medium">Actions</th>
-              </tr></thead>
+            <table className="w-full min-w-[56rem] text-sm">
+              <thead className="sticky top-0 z-10 bg-gradient-to-r from-primary-800 to-primary-900">
+                <tr className="border-b border-primary-700 text-left text-xs uppercase tracking-wide text-white">
+                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">Name</th>
+                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">Email</th>
+                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">Role</th>
+                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">Status</th>
+                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">Joined</th>
+                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">Actions</th>
+                </tr>
+              </thead>
               <tbody className="divide-y divide-gray-50">
                 {users.map((u) => (
                   <tr key={u.id} className="hover:bg-gray-50">
-                    <td className="py-3 font-medium">{u.firstName} {u.lastName}</td>
-                    <td className="py-3 text-gray-500">{u.email}</td>
-                    <td className="py-3">
+                    <td className="whitespace-nowrap px-4 py-3 font-medium">{u.firstName} {u.lastName}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-gray-500">{u.email}</td>
+                    <td className="whitespace-nowrap px-4 py-3">
                       <span className={`badge ${u.role === 'EMPLOYER' ? 'bg-blue-100 text-blue-700' : u.role === 'ADMIN' ? 'bg-red-100 text-red-700' : 'bg-gray-100 text-gray-700'}`}>
                         {u.role.replace('_', ' ')}
                       </span>
                     </td>
-                    <td className="py-3">
+                    <td className="whitespace-nowrap px-4 py-3">
                       <span className={`badge ${u.isActive ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>{u.isActive ? 'Active' : 'Inactive'}</span>
                     </td>
-                    <td className="py-3 text-gray-500">{new Date(u.createdAt).toLocaleDateString()}</td>
-                    <td className="py-3">
+                    <td className="whitespace-nowrap px-4 py-3 text-gray-500">{new Date(u.createdAt).toLocaleDateString()}</td>
+                    <td className="whitespace-nowrap px-4 py-3">
                       <div className="flex items-center gap-2">
                         {u.role !== 'ADMIN' ? (
                           <button
