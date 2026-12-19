@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Briefcase, LogOut, Menu, X } from 'lucide-react'
+import { Briefcase, LogOut, Menu, X } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import api from '../lib/axios'
 
@@ -11,6 +11,7 @@ export default function DashboardLayout({ children, navItems = [], title }) {
   const [unreadNotifications, setUnreadNotifications] = useState(0)
   const notificationsPath = navItems.find((item) => item.to.endsWith('/notifications'))?.to
   const hasNotificationsNav = Boolean(notificationsPath)
+  const dashboardHome = user?.role === 'ADMIN' ? '/admin' : user?.role === 'EMPLOYER' ? '/employer' : '/seeker'
 
   const handleLogout = () => { logout(); navigate('/') }
 
@@ -51,7 +52,7 @@ export default function DashboardLayout({ children, navItems = [], title }) {
       {/* Sidebar */}
       <aside id="dashboard-sidebar" className={`print:hidden fixed inset-y-0 left-0 z-50 flex w-60 flex-col overflow-hidden bg-gradient-to-b from-primary-800 to-primary-900 shadow-lg transform transition-transform duration-200 ${sidebarOpen ? 'translate-x-0 visible' : '-translate-x-full invisible'} lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0 lg:visible`}>
         <div className="flex items-center justify-between p-5 border-b border-primary-700">
-          <Link to="/" className="flex items-center gap-2 text-white font-bold text-lg transition-colors hover:text-primary-100">
+          <Link to={dashboardHome} className="flex items-center gap-2 text-white font-bold text-lg transition-colors hover:text-primary-100">
             <Briefcase className="w-5 h-5" /> JobConnect
           </Link>
           <button type="button" aria-label="Close navigation" onClick={() => setSidebarOpen(false)} className="lg:hidden text-primary-100 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"><X className="w-5 h-5" /></button>
@@ -113,10 +114,6 @@ export default function DashboardLayout({ children, navItems = [], title }) {
             </button>
             <h1 className="text-lg font-bold text-gray-900">{title}</h1>
           </div>
-          <Link to="/" className="btn-primary inline-flex items-center gap-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2">
-            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-            Public site
-          </Link>
         </header>
 
         <main className="min-h-0 flex-1 overflow-auto p-4 sm:p-6">
