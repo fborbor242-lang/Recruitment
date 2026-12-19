@@ -111,11 +111,13 @@ export default function AdminCompanies({ verificationOnly = false }) {
           </div>
         ) : (
           <div className="-mx-1 overflow-x-auto rounded-lg border border-gray-200">
-            <table className="w-full min-w-[64rem] text-sm">
-              <thead className="sticky top-0 z-10 bg-gray-50">
-                <tr className="border-b border-gray-200 text-left text-xs uppercase tracking-wide text-gray-600">
+            <table className="w-full min-w-[80rem] text-sm">
+              <thead className="sticky top-0 z-10 bg-gradient-to-r from-primary-800 to-primary-900">
+                <tr className="border-b border-primary-700 text-left text-xs uppercase tracking-wide text-white">
                   <th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">Institution</th>
+                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">Registration date</th>
                   <th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">Representative</th>
+                  <th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">Email</th>
                   <th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">Location</th>
                   <th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">Vacancies</th>
                   <th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">Status</th>
@@ -127,13 +129,13 @@ export default function AdminCompanies({ verificationOnly = false }) {
                   <tr key={company.id} className="align-top hover:bg-gray-50">
                     <td className="px-4 py-4">
                       <p className="font-medium text-gray-900">{company.name}</p>
-                      <p className="mt-1 text-xs text-gray-500">{company.industry || 'Organization'} · {new Date(company.createdAt).toLocaleDateString()}</p>
+                      <p className="mt-1 text-xs text-gray-500">{company.industry || 'Organization'}</p>
                       {company.verificationReason && <p className="mt-1 max-w-xs text-xs text-amber-700">{company.verificationReason}</p>}
                       {company.verificationNotes && <p className="mt-1 max-w-xs text-xs text-gray-500">Internal: {company.verificationNotes}</p>}
                     </td>
-                    <td className="px-4 py-4 text-gray-600">
-                      {company.user ? <>{company.user.firstName} {company.user.lastName}<br /><span className="text-xs text-gray-500">{company.user.email}</span></> : '—'}
-                    </td>
+                    <td className="whitespace-nowrap px-4 py-4 text-gray-600">{new Date(company.createdAt).toLocaleDateString()}</td>
+                    <td className="px-4 py-4 text-gray-600">{company.user ? `${company.user.firstName} ${company.user.lastName}` : '—'}</td>
+                    <td className="break-all px-4 py-4 text-gray-600">{company.user?.email || '—'}</td>
                     <td className="px-4 py-4 text-gray-600">{company.location || '—'}</td>
                     <td className="px-4 py-4 text-gray-600">{company._count?.jobs || 0}</td>
                     <td className="px-4 py-4"><StatusBadge status={company.status} /></td>
