@@ -13,23 +13,23 @@ export default function DashboardLayout({ children, navItems, title }) {
   return (
     <div className="min-h-screen bg-gray-50 flex">
       {/* Sidebar */}
-      <aside className={`fixed inset-y-0 left-0 z-50 w-60 bg-white shadow-lg transform transition-transform duration-200 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} lg:relative lg:translate-x-0 lg:flex lg:flex-col`}>
-        <div className="flex items-center justify-between p-5 border-b border-gray-100">
-          <Link to="/" className="flex items-center gap-2 text-primary-600 font-bold text-lg">
+      <aside className={`fixed inset-y-0 left-0 z-50 w-60 bg-gradient-to-b from-primary-800 to-primary-900 shadow-lg transform transition-transform duration-200 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} lg:relative lg:translate-x-0 lg:flex lg:flex-col`}>
+        <div className="flex items-center justify-between p-5 border-b border-primary-700">
+          <Link to="/" className="flex items-center gap-2 text-white font-bold text-lg transition-colors hover:text-primary-100">
             <Briefcase className="w-5 h-5" /> JobConnect
           </Link>
-          <button onClick={() => setSidebarOpen(false)} className="lg:hidden text-gray-400"><X className="w-5 h-5" /></button>
+          <button onClick={() => setSidebarOpen(false)} className="lg:hidden text-primary-100 hover:text-white"><X className="w-5 h-5" /></button>
         </div>
 
         {/* User info */}
-        <div className="p-4 border-b border-gray-100">
+        <div className="p-4 border-b border-primary-700">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 bg-primary-100 rounded-full flex items-center justify-center">
-              <span className="text-primary-700 font-semibold text-sm">{user?.firstName?.[0]}{user?.lastName?.[0]}</span>
+            <div className="w-9 h-9 bg-primary-700 rounded-full flex items-center justify-center ring-1 ring-white/20">
+              <span className="text-white font-semibold text-sm">{user?.firstName?.[0]}{user?.lastName?.[0]}</span>
             </div>
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-gray-800 truncate">{user?.firstName} {user?.lastName}</p>
-              <p className="text-xs text-gray-500">{user?.role?.replace('_', ' ')}</p>
+              <p className="text-sm font-semibold text-white truncate">{user?.firstName} {user?.lastName}</p>
+              <p className="text-xs text-primary-200">{user?.role?.replace('_', ' ')}</p>
             </div>
           </div>
         </div>
@@ -40,7 +40,7 @@ export default function DashboardLayout({ children, navItems, title }) {
               <li key={to}>
                 <NavLink to={to} end
                   className={({ isActive }) =>
-                    `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${isActive ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50'}`
+                    `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white ${isActive ? 'bg-white text-primary-800 shadow-sm' : 'text-primary-100 hover:bg-primary-700 hover:text-white'}`
                   }
                   onClick={() => setSidebarOpen(false)}
                 >
@@ -51,8 +51,8 @@ export default function DashboardLayout({ children, navItems, title }) {
           </ul>
         </nav>
 
-        <div className="p-3 border-t border-gray-100">
-          <button onClick={handleLogout} className="flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-sm font-medium text-red-600 hover:bg-red-50 transition-colors">
+        <div className="p-3 border-t border-primary-700">
+          <button onClick={handleLogout} className="flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-sm font-medium text-red-200 hover:bg-white/10 hover:text-white transition-colors">
             <LogOut className="w-4 h-4" /> Logout
           </button>
         </div>
