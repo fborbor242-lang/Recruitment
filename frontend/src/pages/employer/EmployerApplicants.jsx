@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { ArrowLeft, Download, Mail, CalendarDays, MessageSquare, Send, Save } from 'lucide-react'
+import { ArrowLeft, Award, Briefcase, CalendarDays, Clock3, Download, FileText, GraduationCap, Mail, MapPin, MessageSquare, Phone, Save, Send } from 'lucide-react'
 import DashboardLayout from '../../components/DashboardLayout'
 import StatusBadge from '../../components/StatusBadge'
 import LoadingSpinner from '../../components/LoadingSpinner'
@@ -8,6 +8,7 @@ import api from '../../lib/axios'
 import { employerNav } from './employerNav'
 
 const APP_STATUSES = ['PENDING', 'REVIEWED', 'SHORTLISTED', 'INTERVIEW_SCHEDULED', 'INTERVIEWED', 'ASSESSMENT', 'OFFERED', 'REJECTED', 'HIRED', 'WITHDRAWN']
+const formatStatus = (status) => status.toLowerCase().replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase())
 
 export default function EmployerApplicants() {
   const { jobId } = useParams()
@@ -162,156 +163,315 @@ export default function EmployerApplicants() {
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <div><h2 className="text-lg font-semibold">Applicants <span className="text-gray-400 font-normal text-sm">({pagination.total || 0})</span></h2><p className="text-sm text-gray-500">Filter candidates and review each vacancy application.</p></div>
           <div className="flex flex-wrap gap-2">
-            <input type="search" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1) }} placeholder="Search candidate or vacancy" className="input-field py-2 text-sm" />
+            <input type="search" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1) }} placeholder="Search candidate or vacancy" className="input-field w-full py-2 text-sm sm:w-64" />
             <select value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setPage(1) }} className="input-field py-2 text-sm" aria-label="Filter applicants by status">
-              <option value="">All statuses</option>{APP_STATUSES.map((status) => <option key={status} value={status}>{status.replaceAll('_', ' ')}</option>)}
+              <option value="">All statuses</option>{APP_STATUSES.map((status) => <option key={status} value={status}>{formatStatus(status)}</option>)}
             </select>
           </div>
         </div>
         {error && <p role="alert" className="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
 
         {visibleApplications.length === 0 ? (
-          <div className="text-center py-16 text-gray-400">No applications received yet.</div>
+          <div className="py-16 text-center text-gray-500">No applications received yet.</div>
         ) : (
-          <div className="space-y-4">
-            {visibleApplications.map((app) => (
-              <div key={app.id} className="border border-gray-100 rounded-xl p-4 hover:border-gray-200 transition-colors">
-                <div className="flex flex-col sm:flex-row sm:items-start gap-4">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2 mb-1">
-                      <div className="w-9 h-9 bg-primary-100 rounded-full flex items-center justify-center text-primary-700 font-semibold text-sm">
-                        {app.user?.firstName?.[0]}{app.user?.lastName?.[0]}
+          <div className="space-y-5">
+            {visibleApplications.map((app) => {
+              const profile = app.user?.jobSeekerProfile || {}
+              const firstName = app.user?.firstName || ''
+              const lastName = app.user?.lastName || ''
+              const fullName = `${firstName} ${lastName}`.trim() || 'Applicant'
+              const initials = `${firstName[0] || ''}${lastName[0] || ''}`.toUpperCase() || 'A'
+              const hasExperience = profile.experience !== undefined && profile.experience !== null
+              const skills = [
+                ...(app.user?.seekerSkills || []).map((skill) => skill.name),
+                ...(profile.skills ? [profile.skills] : []),
+              ]
+
+              return (
+                <article key={app.id} className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm transition-shadow hover:shadow-md">
+                  <header className="flex flex-col gap-4 border-b border-gray-100 bg-gradient-to-r from-primary-50 via-white to-white p-5 sm:flex-row sm:items-center">
+                    <div className="flex min-w-0 flex-1 items-center gap-4">
+                      <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary-100 text-lg font-bold text-primary-700">
+                        {initials}
                       </div>
-                      <div>
-                        <p className="font-semibold text-gray-900">{app.user?.firstName} {app.user?.lastName}</p>
-                        <p className="text-xs text-gray-500">{app.user?.jobSeekerProfile?.headline || 'No headline'}</p>
+                      <div className="min-w-0">
+                        <h3 className="truncate text-lg font-semibold text-gray-900">{fullName}</h3>
+                        <p className="mt-0.5 text-sm text-gray-600">{profile.headline || 'Job applicant'}</p>
+                        <p className="mt-1 text-sm text-gray-500">
+                          Applied for{' '}
+                          <Link to={`/employer/jobs/${app.job?.id || app.jobId}/applicants`} className="font-medium text-primary-700 hover:underline">
+                            {app.job?.title || 'Vacancy'}
+                          </Link>
+                        </p>
                       </div>
                     </div>
-
-                    <div className="ml-11 space-y-1 text-sm text-gray-500">
-                      <p className="flex items-center gap-1"><Mail className="w-3.5 h-3.5" /> {app.user?.email}</p>
-                      <p className="text-xs text-gray-500">Vacancy: <Link to={`/employer/jobs/${app.job?.id || app.jobId}/applicants`} className="text-primary-700 hover:underline">{app.job?.title || 'Vacancy'}</Link></p>
-                      {app.user?.jobSeekerProfile?.phone && <p>📞 {app.user.jobSeekerProfile.phone}</p>}
-                      {app.user?.jobSeekerProfile?.location && <p>📍 {app.user.jobSeekerProfile.location}</p>}
-                      {(app.user?.seekerSkills?.length > 0 || app.user?.jobSeekerProfile?.skills) && <p>🛠 {[...(app.user?.seekerSkills || []).map((skill) => skill.name), ...(app.user?.jobSeekerProfile?.skills ? [app.user.jobSeekerProfile.skills] : [])].join(', ')}</p>}
-                      {app.user?.jobSeekerProfile?.experience !== undefined && <p>⏱ {app.user.jobSeekerProfile.experience} years experience</p>}
-                      {app.user?.educationRecords?.length > 0 && <p>Education: {app.user.educationRecords.map((record) => `${record.qualification} — ${record.institution}`).join('; ')}</p>}
-                      {app.user?.workExperiences?.length > 0 && <p>Experience: {app.user.workExperiences.map((record) => `${record.jobTitle} — ${record.organization}`).join('; ')}</p>}
-                      {app.user?.certifications?.length > 0 && <p>Certifications: {app.user.certifications.map((record) => record.name).join(', ')}</p>}
-                      {app.coverLetter && (
-                        <div className="mt-2 p-2 bg-gray-50 rounded text-xs">
-                          <span className="font-medium">Cover Letter:</span> {app.coverLetter.slice(0, 150)}...
-                        </div>
-                      )}
-                      {Object.entries(app.screeningAnswers || {}).length > 0 && (
-                        <div className="mt-3 rounded-lg bg-blue-50 p-3 text-xs text-gray-700">
-                          <p className="mb-1 font-semibold">Screening answers</p>
-                          {Object.entries(app.screeningAnswers).map(([questionId, answer]) => {
-                            const question = app.job?.screeningQuestions?.find((item) => item.id === questionId)
-                            const questionText = typeof answer === 'object' ? answer.question : question?.text
-                            const responseText = typeof answer === 'object' ? answer.answer : answer
-                            return <p key={questionId}><span className="font-medium">{questionText || questionId}:</span> {responseText}</p>
-                          })}
-                        </div>
-                      )}
-                      <label className="mt-3 block text-xs font-medium text-gray-600">Private notes (visible only to your institution)
-                        <textarea maxLength={5000} rows={2} value={app.notes || ''} onChange={(event) => setApplications((current) => current.map((item) => item.id === app.id ? { ...item, notes: event.target.value } : item))} className="input-field mt-1 text-sm" placeholder="Add internal recruitment notes..." />
-                      </label>
-                      <button type="button" onClick={() => saveNotes(app)} disabled={savingNotes === app.id || app.status === 'WITHDRAWN'} className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-primary-700 hover:underline disabled:opacity-50"><Save className="h-3.5 w-3.5" />{savingNotes === app.id ? 'Saving…' : 'Save private notes'}</button>
+                    <div className="flex flex-wrap items-center gap-3 sm:flex-col sm:items-end sm:gap-2">
+                      <StatusBadge status={app.status} />
+                      <p className="text-xs text-gray-500">
+                        Applied {new Date(app.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}
+                      </p>
                     </div>
-                  </div>
+                  </header>
 
-                  <div className="flex flex-col items-end gap-2 sm:min-w-[160px]">
-                    <StatusBadge status={app.status} />
-                    <p className="text-xs text-gray-400">Applied {new Date(app.createdAt).toLocaleDateString()}</p>
-
-                    {/* CV download */}
-                    {app.user?.jobSeekerProfile?.cvUrl && (
-                      <button
-                        type="button"
-                        onClick={() => downloadCV(app.user.id, app.user.jobSeekerProfile.cvFileName)}
-                        disabled={downloadingCV === app.user.id}
-                        className="flex items-center gap-1 text-xs text-primary-700 hover:underline disabled:opacity-50"
-                      >
-                        <Download className="w-3.5 h-3.5" />
-                        {downloadingCV === app.user.id ? 'Downloading…' : 'Download CV'}
-                      </button>
-                    )}
-
-                    {/* Status update */}
-                    <select
-                      value={app.status}
-                      onChange={(e) => updateStatus(app.id, e.target.value)}
-                      disabled={updating === app.id || app.status === 'WITHDRAWN'}
-                      className="text-xs border border-gray-200 rounded-lg px-2 py-1 outline-none focus:ring-1 focus:ring-primary-500"
-                    >
-                      {[...APP_STATUSES, ...(APP_STATUSES.includes(app.status) ? [] : [app.status])].map((s) => <option key={s} value={s}>{s}</option>)}
-                    </select>
-
-                    <button type="button" onClick={() => setScheduleOpen(scheduleOpen === app.id ? null : app.id)} className="inline-flex items-center gap-1 text-xs text-primary-700 hover:underline">
-                      <CalendarDays className="h-3.5 w-3.5" /> Schedule interview
-                    </button>
-                    <button type="button" onClick={() => openConversation(app.id)} className="inline-flex items-center gap-1 text-xs text-primary-700 hover:underline">
-                      <MessageSquare className="h-3.5 w-3.5" /> {conversationId === app.id ? 'Hide messages' : `Message applicant${app._count?.messages ? ` · ${app._count.messages} new` : ''}`}
-                    </button>
-                  </div>
-                </div>
-                {scheduleOpen === app.id && (
-                  <form onSubmit={(event) => scheduleInterview(event, app.id)} className="mt-4 grid gap-3 border-t border-gray-100 pt-4 sm:grid-cols-2">
-                    <label className="text-xs font-medium text-gray-600">Interview date and time
-                      <input type="datetime-local" required min={new Date(Date.now() + 60000).toISOString().slice(0, 16)} value={interviewForm.scheduledAt} onChange={(event) => setInterviewForm((current) => ({ ...current, scheduledAt: event.target.value }))} className="input-field mt-1 text-sm" />
-                    </label>
-                    <label className="text-xs font-medium text-gray-600">Interview type
-                      <select value={interviewForm.interviewType} onChange={(event) => setInterviewForm((current) => ({ ...current, interviewType: event.target.value }))} className="input-field mt-1 text-sm"><option value="ONSITE">In person</option><option value="VIDEO">Video</option><option value="PHONE">Phone</option></select>
-                    </label>
-                    <label className="text-xs font-medium text-gray-600">Location
-                      <input value={interviewForm.location} onChange={(event) => setInterviewForm((current) => ({ ...current, location: event.target.value }))} className="input-field mt-1 text-sm" placeholder="Office or venue" />
-                    </label>
-                    <label className="text-xs font-medium text-gray-600">Online meeting URL
-                      <input type="url" value={interviewForm.meetingUrl} onChange={(event) => setInterviewForm((current) => ({ ...current, meetingUrl: event.target.value }))} className="input-field mt-1 text-sm" placeholder="https://" />
-                    </label>
-                    <label className="text-xs font-medium text-gray-600">Instructions
-                      <input value={interviewForm.instructions} onChange={(event) => setInterviewForm((current) => ({ ...current, instructions: event.target.value }))} className="input-field mt-1 text-sm" />
-                    </label>
-                    <button type="submit" disabled={scheduling === app.id} className="btn-primary text-sm disabled:opacity-50 sm:col-span-2">
-                      {scheduling === app.id ? 'Scheduling…' : 'Confirm interview'}
-                    </button>
-                  </form>
-                )}
-                {app.interviews?.map((interview) => (
-                  <p key={interview.id} className="mt-3 border-t border-gray-100 pt-3 text-xs text-gray-600">
-                    Interview: {new Date(interview.scheduledAt).toLocaleString()} · {interview.seekerResponse.toLowerCase()} · {interview.status.toLowerCase()}
-                  </p>
-                ))}
-                {app.statusHistory?.length > 0 && (
-                  <details className="mt-3 border-t border-gray-100 pt-3">
-                    <summary className="cursor-pointer text-xs font-medium text-gray-600">Application status history ({app.statusHistory.length})</summary>
-                    <ul className="mt-2 space-y-1 text-xs text-gray-500">
-                      {app.statusHistory.map((event) => <li key={event.id}>{event.status.replaceAll('_', ' ')} · {new Date(event.createdAt).toLocaleString()}</li>)}
-                    </ul>
-                  </details>
-                )}
-                {pagination.pages > 1 && <div className="mt-5 flex items-center justify-center gap-3"><button type="button" disabled={page <= 1} onClick={() => setPage((current) => current - 1)} className="btn-secondary text-sm disabled:opacity-40">Previous</button><span className="text-sm text-gray-500">Page {page} of {pagination.pages}</span><button type="button" disabled={page >= pagination.pages} onClick={() => setPage((current) => current + 1)} className="btn-secondary text-sm disabled:opacity-40">Next</button></div>}
-                {conversationId === app.id && (
-                  <div className="mt-4 border-t border-gray-100 pt-4">
-                    {loadingMessages ? <p className="text-sm text-gray-500">Loading conversation…</p> : (
-                      <div className="mb-3 max-h-60 space-y-3 overflow-y-auto">
-                        {messages.length === 0 ? <p className="text-sm text-gray-500">No messages yet.</p> : messages.map((message) => (
-                          <div key={message.id} className="rounded-lg bg-gray-50 p-3">
-                            <p className="text-xs font-medium text-gray-600">{message.sender.firstName} {message.sender.lastName} · {new Date(message.createdAt).toLocaleString()}</p>
-                            <p className="mt-1 whitespace-pre-wrap text-sm text-gray-800">{message.body}</p>
+                  <div className="grid gap-6 p-5 lg:grid-cols-[minmax(0,1fr)_17rem]">
+                    <div className="min-w-0 space-y-6">
+                      <section>
+                        <h4 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">Contact information</h4>
+                        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                          <div className="rounded-xl bg-gray-50 p-3">
+                            <p className="text-xs font-medium text-gray-500">Email</p>
+                            <p className="mt-1 flex min-w-0 items-center gap-2 break-all text-sm font-medium text-gray-800">
+                              <Mail className="h-4 w-4 shrink-0 text-primary-600" />{app.user?.email || 'Not provided'}
+                            </p>
                           </div>
-                        ))}
-                      </div>
-                    )}
-                    <form onSubmit={(event) => sendMessage(event, app.id)} className="flex gap-2">
-                      <textarea required maxLength={4000} rows={2} value={messageDraft} onChange={(event) => setMessageDraft(event.target.value)} className="input-field" placeholder="Write a recruitment message..." />
-                      <button type="submit" disabled={sendingMessage === app.id || !messageDraft.trim()} aria-label="Send message" className="btn-primary self-end px-3 disabled:opacity-50"><Send className="h-4 w-4" /></button>
-                    </form>
+                          <div className="rounded-xl bg-gray-50 p-3">
+                            <p className="text-xs font-medium text-gray-500">Phone</p>
+                            <p className="mt-1 flex items-center gap-2 text-sm font-medium text-gray-800">
+                              <Phone className="h-4 w-4 shrink-0 text-primary-600" />{profile.phone || 'Not provided'}
+                            </p>
+                          </div>
+                          <div className="rounded-xl bg-gray-50 p-3">
+                            <p className="text-xs font-medium text-gray-500">Location</p>
+                            <p className="mt-1 flex items-center gap-2 text-sm font-medium text-gray-800">
+                              <MapPin className="h-4 w-4 shrink-0 text-primary-600" />{profile.location || 'Not provided'}
+                            </p>
+                          </div>
+                        </div>
+                      </section>
+
+                      {(skills.length > 0 || hasExperience) && (
+                        <section>
+                          <h4 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">Professional profile</h4>
+                          <div className="space-y-3">
+                            {hasExperience && (
+                              <p className="flex items-center gap-2 text-sm text-gray-700">
+                                <Clock3 className="h-4 w-4 text-primary-600" />
+                                <span><strong>{profile.experience} years</strong> of experience</span>
+                              </p>
+                            )}
+                            {skills.length > 0 && (
+                              <div className="flex flex-wrap gap-2">
+                                {skills.map((skill, index) => (
+                                  <span key={`${skill}-${index}`} className="rounded-full bg-primary-50 px-3 py-1 text-xs font-medium text-primary-700">{skill}</span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        </section>
+                      )}
+
+                      {(app.user?.educationRecords?.length > 0 || app.user?.workExperiences?.length > 0 || app.user?.certifications?.length > 0) && (
+                        <section className="grid gap-4 md:grid-cols-2">
+                          {app.user?.educationRecords?.length > 0 && (
+                            <div>
+                              <h4 className="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-700"><GraduationCap className="h-4 w-4 text-primary-600" />Education</h4>
+                              <ul className="space-y-2 text-sm text-gray-600">
+                                {app.user.educationRecords.map((record) => (
+                                  <li key={record.id}>
+                                    <p className="font-medium text-gray-800">{record.qualification}</p>
+                                    <p>{record.institution}</p>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+                          {app.user?.workExperiences?.length > 0 && (
+                            <div>
+                              <h4 className="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-700"><Briefcase className="h-4 w-4 text-primary-600" />Work experience</h4>
+                              <ul className="space-y-2 text-sm text-gray-600">
+                                {app.user.workExperiences.map((record) => (
+                                  <li key={record.id}>
+                                    <p className="font-medium text-gray-800">{record.jobTitle}</p>
+                                    <p>{record.organization}</p>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+                          {app.user?.certifications?.length > 0 && (
+                            <div>
+                              <h4 className="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-700"><Award className="h-4 w-4 text-primary-600" />Certifications</h4>
+                              <ul className="space-y-1 text-sm text-gray-600">
+                                {app.user.certifications.map((record) => <li key={record.id}>{record.name}</li>)}
+                              </ul>
+                            </div>
+                          )}
+                        </section>
+                      )}
+
+                      {app.coverLetter && (
+                        <details className="group rounded-xl border border-gray-200">
+                          <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-semibold text-gray-800">
+                            <FileText className="h-4 w-4 text-primary-600" />Cover letter
+                            <span className="ml-auto text-xs font-normal text-primary-700">Expand to read</span>
+                          </summary>
+                          <p className="whitespace-pre-wrap border-t border-gray-100 px-4 py-4 text-sm leading-6 text-gray-700">{app.coverLetter}</p>
+                        </details>
+                      )}
+
+                      {Object.entries(app.screeningAnswers || {}).length > 0 && (
+                        <section className="rounded-xl border border-blue-100 bg-blue-50/60 p-4">
+                          <h4 className="mb-3 text-sm font-semibold text-gray-800">Screening responses</h4>
+                          <div className="space-y-3">
+                            {Object.entries(app.screeningAnswers).map(([questionId, answer]) => {
+                              const question = app.job?.screeningQuestions?.find((item) => item.id === questionId)
+                              const questionText = typeof answer === 'object' ? answer.question : question?.text
+                              const responseText = typeof answer === 'object' ? answer.answer : answer
+                              return (
+                                <div key={questionId} className="border-l-2 border-blue-300 pl-3">
+                                  <p className="text-xs font-semibold text-gray-600">{questionText || questionId}</p>
+                                  <p className="mt-1 whitespace-pre-wrap text-sm text-gray-800">{responseText}</p>
+                                </div>
+                              )
+                            })}
+                          </div>
+                        </section>
+                      )}
+
+                      <section className="rounded-xl border border-amber-200 bg-amber-50/60 p-4">
+                        <label htmlFor={`notes-${app.id}`} className="block text-sm font-semibold text-gray-800">
+                          Private recruitment notes
+                          <span className="mt-1 block text-xs font-normal text-gray-500">Visible only to your institution.</span>
+                        </label>
+                        <textarea id={`notes-${app.id}`} maxLength={5000} rows={3} value={app.notes || ''}
+                          onChange={(event) => setApplications((current) => current.map((item) => item.id === app.id ? { ...item, notes: event.target.value } : item))}
+                          className="input-field mt-3 bg-white text-sm" placeholder="Record interview feedback or follow-up notes..." />
+                        <button type="button" onClick={() => saveNotes(app)} disabled={savingNotes === app.id || app.status === 'WITHDRAWN'}
+                          className="btn-secondary mt-3 inline-flex items-center gap-2 text-sm disabled:opacity-50">
+                          <Save className="h-4 w-4" />{savingNotes === app.id ? 'Saving notes...' : 'Save private notes'}
+                        </button>
+                      </section>
+                    </div>
+
+                    <aside className="space-y-4">
+                      <section className="rounded-xl border border-gray-200 p-4">
+                        <h4 className="mb-3 text-sm font-semibold text-gray-800">Application actions</h4>
+                        <label htmlFor={`status-${app.id}`} className="mb-1 block text-xs font-medium text-gray-500">Update application stage</label>
+                        <select id={`status-${app.id}`} value={app.status}
+                          onChange={(event) => updateStatus(app.id, event.target.value)}
+                          disabled={updating === app.id || app.status === 'WITHDRAWN'}
+                          className="input-field mb-3 py-2 text-sm disabled:opacity-60">
+                          {[...APP_STATUSES, ...(APP_STATUSES.includes(app.status) ? [] : [app.status])].map((status) => (
+                            <option key={status} value={status}>{formatStatus(status)}</option>
+                          ))}
+                        </select>
+                        {profile.cvUrl ? (
+                          <button type="button" onClick={() => downloadCV(app.user.id, profile.cvFileName)}
+                            disabled={downloadingCV === app.user.id} className="btn-secondary mb-2 flex w-full items-center justify-center gap-2 text-sm disabled:opacity-50">
+                            <Download className="h-4 w-4" />{downloadingCV === app.user.id ? 'Downloading CV...' : 'Download CV'}
+                          </button>
+                        ) : (
+                          <p className="mb-3 rounded-lg bg-gray-50 px-3 py-2 text-center text-xs text-gray-500">No CV uploaded</p>
+                        )}
+                        <button type="button" onClick={() => setScheduleOpen(scheduleOpen === app.id ? null : app.id)}
+                          className="btn-primary mb-2 flex w-full items-center justify-center gap-2 text-sm">
+                          <CalendarDays className="h-4 w-4" />Schedule interview
+                        </button>
+                        <button type="button" onClick={() => openConversation(app.id)}
+                          className="btn-secondary flex w-full items-center justify-center gap-2 text-sm">
+                          <MessageSquare className="h-4 w-4" />
+                          {conversationId === app.id ? 'Hide messages' : `Message applicant${app._count?.messages ? ` · ${app._count.messages} new` : ''}`}
+                        </button>
+                      </section>
+
+                      {app.interviews?.length > 0 && (
+                        <section className="rounded-xl border border-gray-200 p-4">
+                          <h4 className="mb-3 text-sm font-semibold text-gray-800">Interview activity</h4>
+                          <ul className="space-y-3">
+                            {app.interviews.map((interview) => (
+                              <li key={interview.id} className="border-l-2 border-primary-200 pl-3">
+                                <p className="text-sm font-medium text-gray-800">{new Date(interview.scheduledAt).toLocaleString()}</p>
+                                <p className="mt-1 text-xs text-gray-500">
+                                  {formatStatus(interview.status)} · Candidate {formatStatus(interview.seekerResponse || 'PENDING').toLowerCase()}
+                                </p>
+                              </li>
+                            ))}
+                          </ul>
+                        </section>
+                      )}
+
+                      {app.statusHistory?.length > 0 && (
+                        <details className="rounded-xl border border-gray-200 p-4">
+                          <summary className="cursor-pointer text-sm font-semibold text-gray-800">
+                            Status history <span className="font-normal text-gray-500">({app.statusHistory.length})</span>
+                          </summary>
+                          <ul className="mt-3 space-y-3 border-l border-gray-200 pl-3">
+                            {app.statusHistory.map((event) => (
+                              <li key={event.id}>
+                                <p className="text-sm font-medium text-gray-700">{formatStatus(event.status)}</p>
+                                <p className="text-xs text-gray-500">{new Date(event.createdAt).toLocaleString()}</p>
+                              </li>
+                            ))}
+                          </ul>
+                        </details>
+                      )}
+                    </aside>
                   </div>
-                )}
+
+                  {scheduleOpen === app.id && (
+                    <form onSubmit={(event) => scheduleInterview(event, app.id)} className="grid gap-4 border-t border-gray-100 bg-gray-50/70 p-5 sm:grid-cols-2 lg:grid-cols-3">
+                      <div className="sm:col-span-2 lg:col-span-3">
+                        <h4 className="text-sm font-semibold text-gray-900">Schedule an interview</h4>
+                        <p className="mt-1 text-xs text-gray-500">Choose a time and provide a location or meeting link.</p>
+                      </div>
+                      <label className="text-xs font-medium text-gray-600">Date and time
+                        <input type="datetime-local" required min={new Date(Date.now() + 60000).toISOString().slice(0, 16)} value={interviewForm.scheduledAt}
+                          onChange={(event) => setInterviewForm((current) => ({ ...current, scheduledAt: event.target.value }))} className="input-field mt-1 text-sm" />
+                      </label>
+                      <label className="text-xs font-medium text-gray-600">Interview type
+                        <select value={interviewForm.interviewType} onChange={(event) => setInterviewForm((current) => ({ ...current, interviewType: event.target.value }))} className="input-field mt-1 text-sm">
+                          <option value="ONSITE">In person</option><option value="VIDEO">Video</option><option value="PHONE">Phone</option>
+                        </select>
+                      </label>
+                      <label className="text-xs font-medium text-gray-600">Location
+                        <input value={interviewForm.location} onChange={(event) => setInterviewForm((current) => ({ ...current, location: event.target.value }))} className="input-field mt-1 text-sm" placeholder="Office or venue" />
+                      </label>
+                      <label className="text-xs font-medium text-gray-600">Online meeting URL
+                        <input type="url" value={interviewForm.meetingUrl} onChange={(event) => setInterviewForm((current) => ({ ...current, meetingUrl: event.target.value }))} className="input-field mt-1 text-sm" placeholder="https://" />
+                      </label>
+                      <label className="text-xs font-medium text-gray-600">Instructions
+                        <input value={interviewForm.instructions} onChange={(event) => setInterviewForm((current) => ({ ...current, instructions: event.target.value }))} className="input-field mt-1 text-sm" placeholder="Anything the candidate should prepare" />
+                      </label>
+                      <div className="flex items-end gap-2">
+                        <button type="submit" disabled={scheduling === app.id} className="btn-primary text-sm disabled:opacity-50">
+                          {scheduling === app.id ? 'Scheduling...' : 'Confirm interview'}
+                        </button>
+                        <button type="button" onClick={() => setScheduleOpen(null)} className="btn-secondary text-sm">Cancel</button>
+                      </div>
+                    </form>
+                  )}
+
+                  {conversationId === app.id && (
+                    <section className="border-t border-gray-100 p-5">
+                      <h4 className="mb-3 text-sm font-semibold text-gray-800">Conversation with {fullName}</h4>
+                      {loadingMessages ? <p className="text-sm text-gray-500">Loading conversation...</p> : (
+                        <div className="mb-4 max-h-72 space-y-3 overflow-y-auto">
+                          {messages.length === 0 ? <p className="text-sm text-gray-500">No messages yet.</p> : messages.map((message) => (
+                            <div key={message.id} className="rounded-xl bg-gray-50 p-3">
+                              <p className="text-xs font-medium text-gray-600">{message.sender.firstName} {message.sender.lastName} · {new Date(message.createdAt).toLocaleString()}</p>
+                              <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-gray-800">{message.body}</p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      <form onSubmit={(event) => sendMessage(event, app.id)} className="flex items-end gap-2">
+                        <textarea required maxLength={4000} rows={2} value={messageDraft} onChange={(event) => setMessageDraft(event.target.value)}
+                          className="input-field" placeholder="Write a recruitment message..." />
+                        <button type="submit" disabled={sendingMessage === app.id || !messageDraft.trim()} aria-label="Send message"
+                          className="btn-primary self-end px-3 disabled:opacity-50"><Send className="h-4 w-4" /></button>
+                      </form>
+                    </section>
+                  )}
+                </article>
+              )
+            })}
+            {pagination.pages > 1 && (
+              <div className="flex items-center justify-center gap-3 py-2">
+                <button type="button" disabled={page <= 1} onClick={() => setPage((current) => current - 1)} className="btn-secondary text-sm disabled:opacity-40">Previous</button>
+                <span className="text-sm text-gray-500">Page {page} of {pagination.pages}</span>
+                <button type="button" disabled={page >= pagination.pages} onClick={() => setPage((current) => current + 1)} className="btn-secondary text-sm disabled:opacity-40">Next</button>
               </div>
-            ))}
+            )}
           </div>
         )}
       </div>
