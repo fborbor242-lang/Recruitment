@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
-import { Briefcase, Eye, EyeOff } from 'lucide-react'
+import { ArrowLeft, Briefcase, Eye, EyeOff } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
 
 export default function LoginPage() {
@@ -36,6 +36,13 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-primary-50 to-primary-100 flex items-center justify-center p-4">
       <div className="bg-white border-2 border-primary-500 rounded-2xl shadow-xl w-full max-w-md p-8">
+        <Link
+          to="/"
+          className="mb-6 inline-flex items-center gap-2 rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          Back to public site
+        </Link>
         <div className="text-center mb-8">
           <Link to="/" className="inline-flex items-center gap-2 text-primary-600 font-bold text-xl mb-2">
             <Briefcase className="w-6 h-6" /> Liberia Job Portal
