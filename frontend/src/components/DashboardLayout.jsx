@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
-import { Briefcase, LogOut, Menu, X, Bell } from 'lucide-react'
+import { ArrowLeft, Briefcase, LogOut, Menu, X, Bell } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 
 export default function DashboardLayout({ children, navItems, title }) {
@@ -71,7 +71,10 @@ export default function DashboardLayout({ children, navItems, title }) {
             </button>
             <h1 className="text-lg font-bold text-gray-900">{title}</h1>
           </div>
-          <Link to="/" className="text-sm text-primary-600 hover:underline">← Public site</Link>
+          <Link to="/" className="btn-secondary inline-flex items-center gap-2 text-sm py-2 px-3">
+            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+            Public site
+          </Link>
         </header>
 
         <main className="flex-1 p-4 sm:p-6 overflow-auto">
