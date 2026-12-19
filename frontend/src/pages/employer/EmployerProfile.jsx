@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { LayoutDashboard, Briefcase, PlusCircle, Building2 } from 'lucide-react'
 import DashboardLayout from '../../components/DashboardLayout'
 import LoadingSpinner from '../../components/LoadingSpinner'
+import StatusBadge from '../../components/StatusBadge'
 import { useAuth } from '../../contexts/AuthContext'
 import api from '../../lib/axios'
 
@@ -54,6 +55,21 @@ export default function EmployerProfile() {
   return (
     <DashboardLayout navItems={navItems} title="Company Profile">
       <div className="max-w-2xl">
+        {user?.company && (
+          <div className="card mb-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-semibold text-gray-900">Institution verification</h2>
+                <p className="mt-1 text-sm text-gray-600">
+                  {user.company.status === 'VERIFIED'
+                    ? 'Your institution is verified and may publish eligible vacancies.'
+                    : user.company.verificationReason || 'Your institution must be verified before vacancies can be published.'}
+                </p>
+              </div>
+              <StatusBadge status={user.company.status || (user.company.isVerified ? 'VERIFIED' : 'PENDING_VERIFICATION')} />
+            </div>
+          </div>
+        )}
         <div className="card">
           {!user?.company && (
             <div className="mb-4 p-3 bg-blue-50 text-blue-700 rounded-lg text-sm">

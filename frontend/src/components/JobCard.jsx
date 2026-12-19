@@ -1,6 +1,6 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
-import { MapPin, Clock, DollarSign, Briefcase, Building2 } from 'lucide-react'
+import { MapPin, Clock, DollarSign, Briefcase, Building2, Star } from 'lucide-react'
 
 const jobTypeColors = {
   FULL_TIME: 'bg-green-100 text-green-700',
@@ -32,9 +32,16 @@ export default function JobCard({ job }) {
             <p className="text-sm text-gray-500">{job.company?.name}</p>
           </div>
         </div>
-        <span className={`badge ${jobTypeColors[job.jobType] || 'bg-gray-100 text-gray-700'} flex-shrink-0`}>
-          {job.jobType?.replace('_', ' ')}
-        </span>
+        <div className="flex flex-shrink-0 flex-col items-end gap-1">
+          {job.isFeatured && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-cyan-50 px-2 py-1 text-[10px] font-semibold text-cyan-800">
+              <Star className="h-3 w-3 fill-current" aria-hidden="true" /> Featured
+            </span>
+          )}
+          <span className={`badge ${jobTypeColors[job.jobType] || 'bg-gray-100 text-gray-700'}`}>
+            {job.jobType?.replace('_', ' ')}
+          </span>
+        </div>
       </div>
 
       <div className="flex flex-wrap gap-3 text-sm text-gray-500">

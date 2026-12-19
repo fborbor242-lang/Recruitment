@@ -15,8 +15,22 @@ const authenticate = async (req, res, next) => {
 
     const user = await prisma.user.findUnique({
       where: { id: decoded.id },
-      include: {
-        company: true,
+      select: {
+        id: true,
+        email: true,
+        firstName: true,
+        lastName: true,
+        role: true,
+        isActive: true,
+        createdAt: true,
+        updatedAt: true,
+        company: {
+          select: {
+            id: true, userId: true, name: true, description: true, website: true,
+            location: true, industry: true, logoUrl: true, size: true, foundedYear: true,
+            isVerified: true, status: true, verificationReason: true, verifiedAt: true,
+          },
+        },
         jobSeekerProfile: true,
       },
     });
@@ -29,7 +43,6 @@ const authenticate = async (req, res, next) => {
       return res.status(403).json({ success: false, message: 'Account has been deactivated.' });
     }
 
-    user.password = undefined;
     req.user = user;
     next();
   } catch (error) {

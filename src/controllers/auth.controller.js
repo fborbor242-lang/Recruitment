@@ -2,6 +2,17 @@ const bcrypt = require('bcryptjs');
 const prisma = require('../utils/prisma');
 const { generateToken } = require('../utils/jwt');
 
+const authenticatedUserInclude = {
+  company: {
+    select: {
+      id: true, userId: true, name: true, description: true, website: true,
+      location: true, industry: true, logoUrl: true, size: true, foundedYear: true,
+      isVerified: true, status: true, verificationReason: true, verifiedAt: true,
+    },
+  },
+  jobSeekerProfile: true,
+};
+
 // POST /api/auth/register
 const register = async (req, res) => {
   try {
@@ -55,7 +66,7 @@ const login = async (req, res) => {
 
     const user = await prisma.user.findUnique({
       where: { email },
-      include: { company: true, jobSeekerProfile: true },
+      include: authenticatedUserInclude,
     });
 
     if (!user) {
@@ -91,7 +102,7 @@ const getMe = async (req, res) => {
   try {
     const user = await prisma.user.findUnique({
       where: { id: req.user.id },
-      include: { company: true, jobSeekerProfile: true },
+      include: authenticatedUserInclude,
     });
     user.password = undefined;
     return res.json({ success: true, data: { user } });

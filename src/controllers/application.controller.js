@@ -7,10 +7,13 @@ const applyForJob = async (req, res) => {
     const { jobId, coverLetter } = req.body;
 
     // Check job exists and is approved
-    const job = await prisma.job.findUnique({ where: { id: jobId } });
+    const job = await prisma.job.findUnique({ where: { id: jobId }, include: { company: true } });
     if (!job) return res.status(404).json({ success: false, message: 'Job not found.' });
     if (job.status !== 'APPROVED') {
       return res.status(400).json({ success: false, message: 'This job is not currently accepting applications.' });
+    }
+    if (!job.company.isVerified || job.company.status !== 'VERIFIED') {
+      return res.status(400).json({ success: false, message: 'This institution is not currently approved to receive applications.' });
     }
 
     // Check deadline
@@ -77,24 +80,95 @@ const getJobApplications = async (req, res) => {
       return res.status(403).json({ success: false, message: 'Not authorized.' });
     }
 
+    const userSelect = req.user.role === 'ADMIN'
+      ? { id: true, firstName: true, lastName: true, email: true }
+      : {
+        id: true, firstName: true, lastName: true, email: true,
+        jobSeekerProfile: {
+          select: { headline: true, phone: true, location: true, skills: true, experience: true, cvUrl: true, cvFileName: true },
+        },
+      };
+
     const applications = await prisma.application.findMany({
       where: { jobId },
-      include: {
-        user: {
-          select: {
-            id: true, firstName: true, lastName: true, email: true,
-            jobSeekerProfile: {
-              select: { headline: true, phone: true, location: true, skills: true, experience: true, cvUrl: true, cvFileName: true },
-            },
-          },
-        },
-      },
+      select: { id: true, status: true, createdAt: true, user: { select: userSelect } },
       orderBy: { createdAt: 'desc' },
     });
 
     return res.json({ success: true, data: { applications } });
   } catch (error) {
     return res.status(500).json({ success: false, message: 'Failed to fetch applications.' });
+  }
+};
+
+// GET /api/applications/admin (read-only Super Admin monitoring)
+const getAdminApplications = async (req, res) => {
+  try {
+    const { status, search, companyId, jobId } = req.query;
+    const page = Number(req.query.page || 1);
+    const limit = Number(req.query.limit || 20);
+    const validStatuses = ['PENDING', 'REVIEWED', 'SHORTLISTED', 'REJECTED', 'HIRED'];
+    const from = req.query.from ? new Date(req.query.from) : null;
+    const to = req.query.to ? new Date(req.query.to) : null;
+    if (to && /^\d{4}-\d{2}-\d{2}$/.test(req.query.to)) to.setUTCHours(23, 59, 59, 999);
+
+    if (!Number.isInteger(page) || page < 1 || !Number.isInteger(limit) || limit < 1 || limit > 50) {
+      return res.status(400).json({ success: false, message: 'Page must be positive and limit must be between 1 and 50.' });
+    }
+    if (status && !validStatuses.includes(status)) {
+      return res.status(400).json({ success: false, message: 'Invalid application status filter.' });
+    }
+    if ((from && !Number.isFinite(from.getTime())) || (to && !Number.isFinite(to.getTime()))) {
+      return res.status(400).json({ success: false, message: 'Invalid application date range.' });
+    }
+
+    const where = {
+      ...(status && { status }),
+      ...(jobId && { jobId }),
+      ...(companyId && { job: { companyId } }),
+      ...((from || to) && {
+        createdAt: {
+          ...(from && { gte: from }),
+          ...(to && { lte: to }),
+        },
+      }),
+      ...(search && {
+        OR: [
+          { user: { firstName: { contains: search, mode: 'insensitive' } } },
+          { user: { lastName: { contains: search, mode: 'insensitive' } } },
+          { user: { email: { contains: search, mode: 'insensitive' } } },
+          { job: { title: { contains: search, mode: 'insensitive' } } },
+          { job: { company: { name: { contains: search, mode: 'insensitive' } } } },
+        ],
+      }),
+    };
+    const [applications, total] = await Promise.all([
+      prisma.application.findMany({
+        where,
+        select: {
+          id: true,
+          status: true,
+          createdAt: true,
+          job: { select: { id: true, title: true, company: { select: { id: true, name: true } } } },
+          user: { select: { firstName: true, lastName: true, email: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      prisma.application.count({ where }),
+    ]);
+
+    return res.json({
+      success: true,
+      data: {
+        applications,
+        pagination: { page, limit, total, pages: Math.ceil(total / limit) },
+      },
+    });
+  } catch (error) {
+    console.error('Get administrative applications error:', error);
+    return res.status(500).json({ success: false, message: 'Failed to fetch application activity.' });
   }
 };
 
@@ -116,7 +190,7 @@ const updateApplicationStatus = async (req, res) => {
 
     if (!application) return res.status(404).json({ success: false, message: 'Application not found.' });
 
-    if (req.user.role !== 'ADMIN' && application.job.company.userId !== req.user.id) {
+    if (application.job.company.userId !== req.user.id) {
       return res.status(403).json({ success: false, message: 'Not authorized.' });
     }
 
@@ -131,4 +205,4 @@ const updateApplicationStatus = async (req, res) => {
   }
 };
 
-module.exports = { applyForJob, getMyApplications, getJobApplications, updateApplicationStatus };
+module.exports = { applyForJob, getMyApplications, getJobApplications, getAdminApplications, updateApplicationStatus };

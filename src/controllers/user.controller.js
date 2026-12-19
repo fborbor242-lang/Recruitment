@@ -1,6 +1,7 @@
 const prisma = require('../utils/prisma');
 const path = require('path');
 const fs = require('fs');
+const { writeAudit } = require('../utils/audit');
 
 // GET /api/users/profile (job seeker)
 const getProfile = async (req, res) => {
@@ -65,10 +66,25 @@ const uploadCV = async (req, res) => {
 const getAllUsers = async (req, res) => {
   try {
     const { page = 1, limit = 20, role, search } = req.query;
-    const skip = (parseInt(page) - 1) * parseInt(limit);
+    const pageNumber = Number(page);
+    const pageSize = Number(limit);
+    const isActive = req.query.isActive;
+
+    if (!Number.isInteger(pageNumber) || pageNumber < 1
+      || !Number.isInteger(pageSize) || pageSize < 1 || pageSize > 50) {
+      return res.status(400).json({ success: false, message: 'Page must be positive and limit must be between 1 and 50.' });
+    }
+    if (role && !['ADMIN', 'EMPLOYER', 'JOB_SEEKER'].includes(role)) {
+      return res.status(400).json({ success: false, message: 'Invalid user role filter.' });
+    }
+    if (isActive !== undefined && !['true', 'false'].includes(isActive)) {
+      return res.status(400).json({ success: false, message: 'Invalid account status filter.' });
+    }
+    const skip = (pageNumber - 1) * pageSize;
 
     const where = {
       ...(role && { role }),
+      ...(isActive !== undefined && { isActive: isActive === 'true' }),
       ...(search && {
         OR: [
           { email: { contains: search, mode: 'insensitive' } },
@@ -89,7 +105,7 @@ const getAllUsers = async (req, res) => {
         },
         orderBy: { createdAt: 'desc' },
         skip,
-        take: parseInt(limit),
+        take: pageSize,
       }),
       prisma.user.count({ where }),
     ]);
@@ -98,7 +114,7 @@ const getAllUsers = async (req, res) => {
       success: true,
       data: {
         users,
-        pagination: { page: parseInt(page), limit: parseInt(limit), total, pages: Math.ceil(total / parseInt(limit)) },
+        pagination: { page: pageNumber, limit: pageSize, total, pages: Math.ceil(total / pageSize) },
       },
     });
   } catch (error) {
@@ -110,24 +126,43 @@ const getAllUsers = async (req, res) => {
 const toggleUserStatus = async (req, res) => {
   try {
     const { id } = req.params;
+    const { isActive } = req.body;
 
     if (id === req.user.id) {
-      return res.status(400).json({ success: false, message: 'Cannot deactivate your own account.' });
+      return res.status(400).json({ success: false, message: 'You cannot change your own account status.' });
+    }
+    if (isActive !== undefined && typeof isActive !== 'boolean') {
+      return res.status(400).json({ success: false, message: 'Account status must be true or false.' });
     }
 
-    const user = await prisma.user.findUnique({ where: { id } });
-    if (!user) return res.status(404).json({ success: false, message: 'User not found.' });
-
-    const updated = await prisma.user.update({
-      where: { id },
-      data: { isActive: !user.isActive },
-      select: { id: true, email: true, isActive: true, role: true },
+    const updated = await prisma.$transaction(async (tx) => {
+      const current = await tx.user.findUnique({ where: { id } });
+      if (!current) return null;
+      if (current.role === 'ADMIN') return { error: 'ADMIN_ACCOUNT' };
+      const nextIsActive = isActive === undefined ? !current.isActive : isActive;
+      const user = await tx.user.update({
+        where: { id },
+        data: { isActive: nextIsActive },
+        select: { id: true, email: true, isActive: true, role: true },
+      });
+      await writeAudit(tx, req, {
+        action: nextIsActive ? 'USER_REACTIVATED' : 'USER_SUSPENDED',
+        entityType: 'USER',
+        entityId: id,
+        previousData: { isActive: current.isActive },
+        newData: { isActive: user.isActive, role: user.role },
+      });
+      return { user };
     });
 
+    if (!updated) return res.status(404).json({ success: false, message: 'User not found.' });
+    if (updated.error === 'ADMIN_ACCOUNT') {
+      return res.status(403).json({ success: false, message: 'Super Admin accounts cannot be suspended through user management.' });
+    }
     return res.json({
       success: true,
-      message: `User ${updated.isActive ? 'activated' : 'deactivated'} successfully.`,
-      data: { user: updated },
+      message: `User ${updated.user.isActive ? 'reactivated' : 'suspended'} successfully.`,
+      data: { user: updated.user },
     });
   } catch (error) {
     return res.status(500).json({ success: false, message: 'Failed to update user status.' });
@@ -139,10 +174,28 @@ const deleteUser = async (req, res) => {
   try {
     const { id } = req.params;
     if (id === req.user.id) {
-      return res.status(400).json({ success: false, message: 'Cannot delete your own account.' });
+      return res.status(400).json({ success: false, message: 'Cannot suspend your own account.' });
     }
-    await prisma.user.delete({ where: { id } });
-    return res.json({ success: true, message: 'User deleted.' });
+    const result = await prisma.$transaction(async (tx) => {
+      const current = await tx.user.findUnique({ where: { id } });
+      if (!current) return null;
+      if (current.role === 'ADMIN') return { error: 'ADMIN_ACCOUNT' };
+      const user = await tx.user.update({ where: { id }, data: { isActive: false } });
+      await writeAudit(tx, req, {
+        action: 'USER_SUSPENDED',
+        entityType: 'USER',
+        entityId: id,
+        reason: 'Suspended through the legacy account-removal endpoint.',
+        previousData: { isActive: current.isActive },
+        newData: { isActive: user.isActive, role: user.role },
+      });
+      return { user };
+    });
+    if (!result) return res.status(404).json({ success: false, message: 'User not found.' });
+    if (result.error === 'ADMIN_ACCOUNT') {
+      return res.status(403).json({ success: false, message: 'Super Admin accounts cannot be suspended through user management.' });
+    }
+    return res.json({ success: true, message: 'User suspended. Account data and recruitment history were preserved.', data: { user: { id, isActive: false } } });
   } catch (error) {
     return res.status(500).json({ success: false, message: 'Failed to delete user.' });
   }

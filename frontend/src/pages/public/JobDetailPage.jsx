@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
-import { MapPin, Briefcase, DollarSign, Calendar, Building2, Users, ArrowLeft, ExternalLink, Clock } from 'lucide-react'
+import { MapPin, Briefcase, DollarSign, Calendar, Building2, ArrowLeft, ExternalLink, Flag } from 'lucide-react'
 import Navbar from '../../components/Navbar'
 import Footer from '../../components/Footer'
 import LoadingSpinner from '../../components/LoadingSpinner'
@@ -18,6 +18,9 @@ export default function JobDetailPage() {
   const [coverLetter, setCoverLetter] = useState('')
   const [showApplyForm, setShowApplyForm] = useState(false)
   const [alreadyApplied, setAlreadyApplied] = useState(false)
+  const [showReportForm, setShowReportForm] = useState(false)
+  const [report, setReport] = useState({ reason: 'MISLEADING', details: '' })
+  const [reporting, setReporting] = useState(false)
   const [message, setMessage] = useState(null)
 
   useEffect(() => {
@@ -48,6 +51,20 @@ export default function JobDetailPage() {
       setMessage({ type: 'error', text: err.response?.data?.message || 'Failed to apply.' })
     } finally {
       setApplying(false)
+    }
+  }
+
+  const handleReport = async (event) => {
+    event.preventDefault()
+    setReporting(true)
+    try {
+      await api.post('/reports', { jobId: id, ...report })
+      setShowReportForm(false)
+      setMessage({ type: 'success', text: 'Thank you. Your report was submitted for review.' })
+    } catch (err) {
+      setMessage({ type: 'error', text: err.response?.data?.message || 'Failed to submit report.' })
+    } finally {
+      setReporting(false)
     }
   }
 
@@ -184,6 +201,38 @@ export default function JobDetailPage() {
                 <li className="flex justify-between"><span className="text-gray-500">Status</span><StatusBadge status={job.status} /></li>
               </ul>
             </div>
+
+            {user?.role === 'JOB_SEEKER' && (
+              <div className="card">
+                {!showReportForm ? (
+                  <button type="button" onClick={() => setShowReportForm(true)} className="inline-flex items-center gap-2 text-sm text-gray-600 hover:text-red-700">
+                    <Flag className="h-4 w-4" aria-hidden="true" /> Report this vacancy
+                  </button>
+                ) : (
+                  <form onSubmit={handleReport} className="space-y-3">
+                    <h3 className="font-semibold text-gray-900">Report this vacancy</h3>
+                    <label className="block text-sm font-medium text-gray-700">
+                      Reason
+                      <select value={report.reason} onChange={(event) => setReport((current) => ({ ...current, reason: event.target.value }))} className="input-field mt-1">
+                        <option value="FRAUD">Suspected fraud</option>
+                        <option value="MISLEADING">Misleading information</option>
+                        <option value="DISCRIMINATORY">Discriminatory content</option>
+                        <option value="DUPLICATE">Duplicate vacancy</option>
+                        <option value="OTHER">Other</option>
+                      </select>
+                    </label>
+                    <label className="block text-sm font-medium text-gray-700">
+                      Details (optional)
+                      <textarea value={report.details} onChange={(event) => setReport((current) => ({ ...current, details: event.target.value }))} maxLength={2000} rows={3} className="input-field mt-1" />
+                    </label>
+                    <div className="flex gap-2">
+                      <button type="submit" disabled={reporting} className="btn-primary text-sm disabled:opacity-50">{reporting ? 'Submitting…' : 'Submit report'}</button>
+                      <button type="button" onClick={() => setShowReportForm(false)} className="btn-secondary text-sm">Cancel</button>
+                    </div>
+                  </form>
+                )}
+              </div>
+            )}
 
             {/* Company info */}
             <div className="card">

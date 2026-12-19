@@ -33,6 +33,19 @@ import AdminUsers from './pages/admin/AdminUsers'
 import AdminJobs from './pages/admin/AdminJobs'
 import AdminCategories from './pages/admin/AdminCategories'
 import AdminCompanies from './pages/admin/AdminCompanies'
+import AdminApplications from './pages/admin/AdminApplications'
+import AdminAuditLogs from './pages/admin/AdminAuditLogs'
+import AdminProfile from './pages/admin/AdminProfile'
+import AdminSettings from './pages/admin/AdminSettings'
+import AdminAnalytics from './pages/admin/AdminAnalytics'
+import AdminReports from './pages/admin/AdminReports'
+import {
+  AdminLocations,
+  AdminSubscriptions,
+  AdminPayments,
+  AdminAnnouncements,
+  AdminContent,
+} from './pages/admin/AdminOperations'
 
 // Protected route wrapper
 const ProtectedRoute = ({ children, roles }) => {
@@ -76,9 +89,23 @@ function App() {
           {/* Admin */}
           <Route path="/admin" element={<ProtectedRoute roles={['ADMIN']}><AdminDashboard /></ProtectedRoute>} />
           <Route path="/admin/users" element={<ProtectedRoute roles={['ADMIN']}><AdminUsers /></ProtectedRoute>} />
+          <Route path="/admin/seekers" element={<ProtectedRoute roles={['ADMIN']}><AdminUsers initialRole="JOB_SEEKER" /></ProtectedRoute>} />
           <Route path="/admin/jobs" element={<ProtectedRoute roles={['ADMIN']}><AdminJobs /></ProtectedRoute>} />
+          <Route path="/admin/featured" element={<ProtectedRoute roles={['ADMIN']}><AdminJobs featuredOnly /></ProtectedRoute>} />
           <Route path="/admin/categories" element={<ProtectedRoute roles={['ADMIN']}><AdminCategories /></ProtectedRoute>} />
+          <Route path="/admin/locations" element={<ProtectedRoute roles={['ADMIN']}><AdminLocations /></ProtectedRoute>} />
+          <Route path="/admin/subscriptions" element={<ProtectedRoute roles={['ADMIN']}><AdminSubscriptions /></ProtectedRoute>} />
+          <Route path="/admin/payments" element={<ProtectedRoute roles={['ADMIN']}><AdminPayments /></ProtectedRoute>} />
+          <Route path="/admin/content" element={<ProtectedRoute roles={['ADMIN']}><AdminContent /></ProtectedRoute>} />
+          <Route path="/admin/announcements" element={<ProtectedRoute roles={['ADMIN']}><AdminAnnouncements /></ProtectedRoute>} />
           <Route path="/admin/companies" element={<ProtectedRoute roles={['ADMIN']}><AdminCompanies /></ProtectedRoute>} />
+          <Route path="/admin/verification" element={<ProtectedRoute roles={['ADMIN']}><AdminCompanies verificationOnly /></ProtectedRoute>} />
+          <Route path="/admin/applications" element={<ProtectedRoute roles={['ADMIN']}><AdminApplications /></ProtectedRoute>} />
+          <Route path="/admin/audit-logs" element={<ProtectedRoute roles={['ADMIN']}><AdminAuditLogs /></ProtectedRoute>} />
+          <Route path="/admin/profile" element={<ProtectedRoute roles={['ADMIN']}><AdminProfile /></ProtectedRoute>} />
+          <Route path="/admin/settings" element={<ProtectedRoute roles={['ADMIN']}><AdminSettings /></ProtectedRoute>} />
+          <Route path="/admin/analytics" element={<ProtectedRoute roles={['ADMIN']}><AdminAnalytics /></ProtectedRoute>} />
+          <Route path="/admin/reports" element={<ProtectedRoute roles={['ADMIN']}><AdminReports /></ProtectedRoute>} />
 
           {/* Fallback */}
           <Route path="*" element={<Navigate to="/" replace />} />

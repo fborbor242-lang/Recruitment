@@ -1,27 +1,22 @@
 import React, { useEffect, useState } from 'react'
-import { LayoutDashboard, Users, Briefcase, Tag, Building2, Search, UserCheck, UserX, Trash2 } from 'lucide-react'
+import { Search, UserCheck, UserX } from 'lucide-react'
 import DashboardLayout from '../../components/DashboardLayout'
 import LoadingSpinner from '../../components/LoadingSpinner'
 import api from '../../lib/axios'
+import { adminNav } from './adminNav'
 
-const adminNav = [
-  { to: '/admin', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/admin/users', label: 'Users', icon: Users },
-  { to: '/admin/jobs', label: 'Job Posts', icon: Briefcase },
-  { to: '/admin/categories', label: 'Categories', icon: Tag },
-  { to: '/admin/companies', label: 'Companies', icon: Building2 },
-]
-
-export default function AdminUsers() {
+export default function AdminUsers({ initialRole = '' }) {
   const [users, setUsers] = useState([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
-  const [roleFilter, setRoleFilter] = useState('')
+  const [roleFilter, setRoleFilter] = useState(initialRole)
+  const [statusFilter, setStatusFilter] = useState('')
   const [page, setPage] = useState(1)
   const [pagination, setPagination] = useState({})
   const [acting, setActing] = useState(null)
+  const [error, setError] = useState('')
 
-  useEffect(() => { fetchUsers() }, [page, roleFilter])
+  useEffect(() => { fetchUsers() }, [page, roleFilter, statusFilter])
 
   const fetchUsers = async (s = search) => {
     setLoading(true)
@@ -29,45 +24,56 @@ export default function AdminUsers() {
       const params = { page, limit: 15 }
       if (s) params.search = s
       if (roleFilter) params.role = roleFilter
+      if (statusFilter) params.isActive = statusFilter
       const res = await api.get('/users', { params })
       setUsers(res.data.data.users)
       setPagination(res.data.data.pagination)
+      setError('')
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to load users.')
     } finally { setLoading(false) }
   }
 
-  const toggleStatus = async (id) => {
-    setActing(id)
+  const toggleStatus = async (user) => {
+    const isActive = !user.isActive
+    const action = isActive ? 'reactivate' : 'suspend'
+    if (!window.confirm(`Are you sure you want to ${action} ${user.firstName} ${user.lastName}?`)) return
+    setActing(user.id)
+    setError('')
     try {
-      const res = await api.patch(`/users/${id}/status`)
-      setUsers(users.map((u) => u.id === id ? { ...u, isActive: res.data.data.user.isActive } : u))
-    } catch (err) { alert(err.response?.data?.message || 'Failed.') }
-    finally { setActing(null) }
-  }
-
-  const deleteUser = async (id) => {
-    if (!window.confirm('Permanently delete this user?')) return
-    setActing(id)
-    try {
-      await api.delete(`/users/${id}`)
-      setUsers(users.filter((u) => u.id !== id))
-    } catch (err) { alert(err.response?.data?.message || 'Failed.') }
-    finally { setActing(null) }
+      const res = await api.patch(`/users/${user.id}/status`, { isActive })
+      setUsers((current) => current.map((item) => item.id === user.id
+        ? { ...item, isActive: res.data.data.user.isActive }
+        : item))
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to update user status.')
+    } finally {
+      setActing(null)
+    }
   }
 
   return (
-    <DashboardLayout navItems={adminNav} title="Manage Users">
+    <DashboardLayout navItems={adminNav} title={initialRole === 'JOB_SEEKER' ? 'Job Seekers' : 'Manage Users'}>
       <div className="card">
+        {error && <p role="alert" className="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
         <div className="flex flex-col sm:flex-row gap-3 mb-5">
           <div className="flex-1 relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
             <input type="text" placeholder="Search users..." value={search} onChange={(e) => setSearch(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && fetchUsers()} className="input-field pl-9 text-sm" />
           </div>
-          <select value={roleFilter} onChange={(e) => { setRoleFilter(e.target.value); setPage(1) }} className="input-field sm:w-40 text-sm">
-            <option value="">All Roles</option>
-            <option value="ADMIN">Admin</option>
-            <option value="EMPLOYER">Employer</option>
-            <option value="JOB_SEEKER">Job Seeker</option>
+          {!initialRole && (
+            <select value={roleFilter} onChange={(e) => { setRoleFilter(e.target.value); setPage(1) }} className="input-field sm:w-40 text-sm">
+              <option value="">All Roles</option>
+              <option value="ADMIN">Admin</option>
+              <option value="EMPLOYER">Institution</option>
+              <option value="JOB_SEEKER">Job Seeker</option>
+            </select>
+          )}
+          <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1) }} className="input-field sm:w-40 text-sm">
+            <option value="">All Account Statuses</option>
+            <option value="true">Active</option>
+            <option value="false">Suspended</option>
           </select>
           <button onClick={() => fetchUsers(search)} className="btn-primary text-sm py-2 px-4">Search</button>
         </div>
@@ -99,14 +105,16 @@ export default function AdminUsers() {
                     <td className="py-3 text-gray-500">{new Date(u.createdAt).toLocaleDateString()}</td>
                     <td className="py-3">
                       <div className="flex items-center gap-2">
-                        <button onClick={() => toggleStatus(u.id)} disabled={acting === u.id} title={u.isActive ? 'Deactivate' : 'Activate'}
-                          className={`${u.isActive ? 'text-orange-400 hover:text-orange-600' : 'text-green-400 hover:text-green-600'} transition-colors`}>
-                          {u.isActive ? <UserX className="w-4 h-4" /> : <UserCheck className="w-4 h-4" />}
-                        </button>
-                        <button onClick={() => deleteUser(u.id)} disabled={acting === u.id} title="Delete"
-                          className="text-gray-400 hover:text-red-600 transition-colors">
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        {u.role !== 'ADMIN' ? (
+                          <button
+                            onClick={() => toggleStatus(u)}
+                            disabled={acting === u.id}
+                            title={u.isActive ? 'Suspend account' : 'Reactivate account'}
+                            className={`${u.isActive ? 'text-orange-500 hover:text-orange-700' : 'text-green-600 hover:text-green-700'} transition-colors disabled:opacity-50`}
+                          >
+                            {u.isActive ? <UserX className="w-4 h-4" /> : <UserCheck className="w-4 h-4" />}
+                          </button>
+                        ) : <span className="text-xs text-gray-400">Protected</span>}
                       </div>
                     </td>
                   </tr>

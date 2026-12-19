@@ -38,7 +38,7 @@ router.patch(
   authenticate,
   [
     body('currentPassword').notEmpty().withMessage('Current password required'),
-    body('newPassword').isLength({ min: 6 }).withMessage('New password must be at least 6 characters'),
+    body('newPassword').isLength({ min: 8 }).withMessage('New password must be at least 8 characters'),
   ],
   validate,
   changePassword

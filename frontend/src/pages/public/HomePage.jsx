@@ -34,6 +34,7 @@ export default function HomePage() {
   const [category, setCategory] = useState('')
   const [stats, setStats] = useState(null)
   const [latestJobs, setLatestJobs] = useState([])
+  const [featuredJobs, setFeaturedJobs] = useState([])
   const [categories, setCategories] = useState([])
   const [companies, setCompanies] = useState([])
   const [jobsByLocation, setJobsByLocation] = useState([])
@@ -42,15 +43,17 @@ export default function HomePage() {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [statsRes, jobsRes, catsRes, companiesRes, locationsRes] = await Promise.all([
+        const [statsRes, jobsRes, featuredRes, catsRes, companiesRes, locationsRes] = await Promise.all([
           api.get('/stats'),
           api.get('/stats/latest-jobs'),
+          api.get('/stats/featured-jobs'),
           api.get('/stats/popular-categories'),
           api.get('/stats/featured-companies'),
           api.get('/stats/jobs-by-location'),
         ])
         setStats(statsRes.data.data.stats)
         setLatestJobs(jobsRes.data.data.jobs)
+        setFeaturedJobs(featuredRes.data.data.jobs)
         setCategories(catsRes.data.data.categories)
         setCompanies(companiesRes.data.data.companies)
         setJobsByLocation(locationsRes.data.data.locations)
@@ -212,6 +215,19 @@ export default function HomePage() {
                   <span className="text-primary-600">{jobs}</span>
                 </Link>
               ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Latest Jobs */}
+      {featuredJobs.length > 0 && (
+        <section className="py-16 bg-primary-50">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <h2 className="text-2xl font-bold text-gray-900">Featured Vacancies</h2>
+            <p className="mb-8 mt-1 text-gray-600">Highlighted opportunities from verified institutions.</p>
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+              {featuredJobs.map((job) => <JobCard key={job.id} job={job} />)}
             </div>
           </div>
         </section>

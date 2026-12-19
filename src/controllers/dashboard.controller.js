@@ -114,26 +114,62 @@ const getEmployerDashboard = async (req, res) => {
 // GET /api/dashboard/admin - Admin dashboard stats
 const getAdminDashboard = async (req, res) => {
   try {
+    const now = new Date();
+    const monthCount = Number(req.query.months || 6);
+    if (!Number.isInteger(monthCount) || monthCount < 1 || monthCount > 24) {
+      return res.status(400).json({ success: false, message: 'Trend period must be between 1 and 24 months.' });
+    }
+    const activeJobWhere = {
+      status: 'APPROVED',
+      AND: [
+        { OR: [{ deadline: null }, { deadline: { gte: now } }] },
+        { company: { isVerified: true, status: 'VERIFIED' } },
+      ],
+    };
     const [
       totalUsers,
-      totalEmployers,
       totalSeekers,
+      activeSeekers,
+      inactiveSeekers,
       totalJobs,
       pendingJobs,
       approvedJobs,
+      activeJobs,
+      expiredJobs,
+      closedJobs,
+      archivedJobs,
       totalApplications,
       totalCompanies,
+      verifiedCompanies,
+      pendingCompanies,
+      rejectedCompanies,
+      suspendedCompanies,
+      totalCategories,
       recentJobs,
       recentUsers,
+      recentCompanies,
+      recentApplications,
+      popularCategories,
+      recentAuditLogs,
     ] = await Promise.all([
       prisma.user.count(),
-      prisma.user.count({ where: { role: 'EMPLOYER' } }),
       prisma.user.count({ where: { role: 'JOB_SEEKER' } }),
+      prisma.user.count({ where: { role: 'JOB_SEEKER', isActive: true } }),
+      prisma.user.count({ where: { role: 'JOB_SEEKER', isActive: false } }),
       prisma.job.count(),
       prisma.job.count({ where: { status: 'PENDING' } }),
       prisma.job.count({ where: { status: 'APPROVED' } }),
+      prisma.job.count({ where: activeJobWhere }),
+      prisma.job.count({ where: { status: 'APPROVED', deadline: { lt: now } } }),
+      prisma.job.count({ where: { status: 'CLOSED' } }),
+      prisma.job.count({ where: { status: 'ARCHIVED' } }),
       prisma.application.count(),
       prisma.company.count(),
+      prisma.company.count({ where: { status: 'VERIFIED' } }),
+      prisma.company.count({ where: { status: 'PENDING_VERIFICATION' } }),
+      prisma.company.count({ where: { status: 'REJECTED' } }),
+      prisma.company.count({ where: { status: 'SUSPENDED' } }),
+      prisma.jobCategory.count(),
       prisma.job.findMany({
         include: {
           company: { select: { name: true } },
@@ -147,17 +183,81 @@ const getAdminDashboard = async (req, res) => {
         orderBy: { createdAt: 'desc' },
         take: 5,
       }),
+      prisma.company.findMany({
+        select: {
+          id: true, name: true, location: true, status: true, createdAt: true,
+          user: { select: { email: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 5,
+      }),
+      prisma.application.findMany({
+        select: {
+          id: true, status: true, createdAt: true,
+          user: { select: { firstName: true, lastName: true, email: true } },
+          job: { select: { title: true, company: { select: { name: true } } } },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 5,
+      }),
+      prisma.jobCategory.findMany({
+        where: { isActive: true },
+        select: {
+          id: true, name: true, slug: true,
+          _count: { select: { jobs: { where: activeJobWhere } } },
+        },
+      }),
+      prisma.auditLog.findMany({
+        select: {
+          id: true, action: true, entityType: true, entityId: true, reason: true, createdAt: true,
+          admin: { select: { firstName: true, lastName: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 8,
+      }),
     ]);
+
+    const trends = await Promise.all(Array.from({ length: monthCount }, async (_, index) => {
+      const start = new Date(now.getFullYear(), now.getMonth() - monthCount + 1 + index, 1);
+      const end = new Date(now.getFullYear(), now.getMonth() - monthCount + 2 + index, 1);
+      const createdAt = { gte: start, lt: end };
+      const [institutions, jobSeekers, vacancies, applications] = await Promise.all([
+        prisma.company.count({ where: { createdAt } }),
+        prisma.user.count({ where: { role: 'JOB_SEEKER', createdAt } }),
+        prisma.job.count({ where: { createdAt } }),
+        prisma.application.count({ where: { createdAt } }),
+      ]);
+      return {
+        month: start.toLocaleString('en', { month: 'short', year: '2-digit' }),
+        institutions,
+        jobSeekers,
+        vacancies,
+        applications,
+      };
+    }));
 
     return res.json({
       success: true,
       data: {
-        stats: { totalUsers, totalEmployers, totalSeekers, totalJobs, pendingJobs, approvedJobs, totalApplications, totalCompanies },
+        stats: {
+          totalUsers, totalSeekers, activeSeekers, inactiveSeekers,
+          totalJobs, pendingJobs, approvedJobs, activeJobs, expiredJobs, closedJobs, archivedJobs,
+          totalApplications, totalCompanies, verifiedCompanies, pendingCompanies,
+          rejectedCompanies, suspendedCompanies, totalCategories,
+        },
         recentJobs,
         recentUsers,
+        recentCompanies,
+        recentApplications,
+        popularCategories: popularCategories
+          .sort((a, b) => b._count.jobs - a._count.jobs)
+          .slice(0, 6),
+        recentAuditLogs,
+        trends,
       },
     });
   } catch (error) {
+    console.error('Get admin dashboard error:', error);
     return res.status(500).json({ success: false, message: 'Failed to fetch dashboard data.' });
   }
 };

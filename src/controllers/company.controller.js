@@ -1,8 +1,10 @@
 const prisma = require('../utils/prisma');
+const { writeAudit } = require('../utils/audit');
 
 const activeVacancyWhere = () => ({
   status: 'APPROVED',
   OR: [{ deadline: null }, { deadline: { gte: new Date() } }],
+  company: { isVerified: true, status: 'VERIFIED' },
 });
 
 // GET /api/companies (public)
@@ -11,9 +13,16 @@ const getCompanies = async (req, res) => {
     const { page = 1, limit = 10, search } = req.query;
     const skip = (parseInt(page) - 1) * parseInt(limit);
     const isAdminRequest = req.user?.role === 'ADMIN';
+    const status = req.query.status;
+    const validStatuses = ['PENDING_VERIFICATION', 'VERIFIED', 'REJECTED', 'SUSPENDED'];
+
+    if (status && (!isAdminRequest || !validStatuses.includes(status))) {
+      return res.status(400).json({ success: false, message: 'Invalid institution status filter.' });
+    }
 
     const where = {
-      ...(!isAdminRequest && { isVerified: true }),
+      ...(!isAdminRequest && { isVerified: true, status: 'VERIFIED' }),
+      ...(isAdminRequest && status && { status }),
       ...(search && {
         OR: [
           { name: { contains: search, mode: 'insensitive' } },
@@ -26,7 +35,26 @@ const getCompanies = async (req, res) => {
     const [companies, total] = await Promise.all([
       prisma.company.findMany({
         where,
-        include: {
+        select: {
+          id: true,
+          name: true,
+          description: true,
+          website: true,
+          location: true,
+          industry: true,
+          logoUrl: true,
+          size: true,
+          foundedYear: true,
+          isVerified: true,
+          status: true,
+          createdAt: true,
+          ...(isAdminRequest ? {
+            userId: true,
+            verificationReason: true,
+            verificationNotes: true,
+            verifiedAt: true,
+            user: { select: { id: true, firstName: true, lastName: true, email: true } },
+          } : {}),
           _count: { select: { jobs: { where: activeVacancyWhere() } } },
         },
         orderBy: { name: 'asc' },
@@ -53,8 +81,19 @@ const getCompanyById = async (req, res) => {
   try {
     const { id } = req.params;
     const company = await prisma.company.findFirst({
-      where: { id, isVerified: true },
-      include: {
+      where: { id, isVerified: true, status: 'VERIFIED' },
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        website: true,
+        location: true,
+        industry: true,
+        logoUrl: true,
+        size: true,
+        foundedYear: true,
+        isVerified: true,
+        status: true,
         jobs: {
           where: activeVacancyWhere(),
           include: { category: true },
@@ -84,8 +123,17 @@ const updateMyCompany = async (req, res) => {
           userId: req.user.id, name, description, website, location,
           industry, size, foundedYear: foundedYear ? parseInt(foundedYear) : null,
         },
+        select: {
+          id: true, name: true, description: true, website: true, location: true,
+          industry: true, logoUrl: true, size: true, foundedYear: true,
+          isVerified: true, status: true, verificationReason: true, verifiedAt: true,
+        },
       });
-      return res.status(201).json({ success: true, message: 'Company profile created.', data: { company } });
+      return res.status(201).json({
+        success: true,
+        message: 'Company profile created. Submit your profile for verification before posting vacancies.',
+        data: { company },
+      });
     }
 
     const company = await prisma.company.update({
@@ -93,10 +141,23 @@ const updateMyCompany = async (req, res) => {
       data: {
         name, description, website, location, industry, size,
         foundedYear: foundedYear ? parseInt(foundedYear) : null,
+        isVerified: false,
+        status: 'PENDING_VERIFICATION',
+        verificationReason: null,
+        verifiedAt: null,
+      },
+      select: {
+        id: true, name: true, description: true, website: true, location: true,
+        industry: true, logoUrl: true, size: true, foundedYear: true,
+        isVerified: true, status: true, verificationReason: true, verifiedAt: true,
       },
     });
 
-    return res.json({ success: true, message: 'Company profile updated.', data: { company } });
+    return res.json({
+      success: true,
+      message: 'Company profile updated and submitted for verification.',
+      data: { company },
+    });
   } catch (error) {
     return res.status(500).json({ success: false, message: 'Failed to update company.' });
   }
@@ -104,27 +165,53 @@ const updateMyCompany = async (req, res) => {
 
 const updateCompanyVerification = async (req, res) => {
   const { id } = req.params;
-  const { isVerified } = req.body;
+  const { status, isVerified, reason, internalNotes } = req.body;
+  const nextStatus = status || (typeof isVerified === 'boolean'
+    ? (isVerified ? 'VERIFIED' : 'PENDING_VERIFICATION')
+    : null);
+  const validStatuses = ['PENDING_VERIFICATION', 'VERIFIED', 'REJECTED', 'SUSPENDED'];
 
-  if (typeof isVerified !== 'boolean') {
-    return res.status(400).json({ success: false, message: 'Verification status must be true or false.' });
+  if (!validStatuses.includes(nextStatus)) {
+    return res.status(400).json({ success: false, message: 'Invalid institution verification status.' });
+  }
+  if (['REJECTED', 'SUSPENDED'].includes(nextStatus) && !String(reason || '').trim()) {
+    return res.status(400).json({ success: false, message: 'A reason is required for rejection or suspension.' });
   }
 
   try {
-    const company = await prisma.company.update({
-      where: { id },
-      data: { isVerified },
+    const result = await prisma.$transaction(async (tx) => {
+      const current = await tx.company.findUnique({ where: { id } });
+      if (!current) return null;
+
+      const updated = await tx.company.update({
+        where: { id },
+        data: {
+          status: nextStatus,
+          isVerified: nextStatus === 'VERIFIED',
+          verificationReason: reason ? String(reason).trim() : null,
+          ...(internalNotes !== undefined && { verificationNotes: String(internalNotes).trim() || null }),
+          verifiedAt: nextStatus === 'VERIFIED' ? new Date() : null,
+        },
+        select: {
+          id: true, name: true, isVerified: true, status: true,
+          verificationReason: true, verificationNotes: true, verifiedAt: true,
+        },
+      });
+
+      await writeAudit(tx, req, {
+        action: `INSTITUTION_${nextStatus}`,
+        entityType: 'COMPANY',
+        entityId: id,
+        reason: reason || null,
+        previousData: { status: current.status, isVerified: current.isVerified },
+        newData: { status: updated.status, isVerified: updated.isVerified },
+      });
+      return updated;
     });
 
-    return res.json({
-      success: true,
-      message: `Institution ${isVerified ? 'verified' : 'unverified'} successfully.`,
-      data: { company },
-    });
+    if (!result) return res.status(404).json({ success: false, message: 'Institution not found.' });
+    return res.json({ success: true, message: `Institution status changed to ${nextStatus}.`, data: { company: result } });
   } catch (error) {
-    if (error.code === 'P2025') {
-      return res.status(404).json({ success: false, message: 'Institution not found.' });
-    }
     console.error('Update institution verification error:', error);
     return res.status(500).json({ success: false, message: 'Failed to update institution verification.' });
   }

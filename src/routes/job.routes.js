@@ -1,9 +1,10 @@
 const router = require('express').Router();
-const { getJobs, getJobById, createJob, updateJob, deleteJob, updateJobStatus, getMyJobs } = require('../controllers/job.controller');
+const { getJobs, getJobById, createJob, updateJob, deleteJob, updateJobStatus, updateJobFeatured, getMyJobs } = require('../controllers/job.controller');
 const { authenticate, authorize } = require('../middleware/auth');
 
 // Public routes
 router.get('/admin', authenticate, authorize('ADMIN'), getJobs);
+router.patch('/admin/:id/featured', authenticate, authorize('ADMIN'), updateJobFeatured);
 router.get('/', getJobs);
 router.get('/employer/my-jobs', authenticate, authorize('EMPLOYER'), getMyJobs);
 router.get('/:id', getJobById);

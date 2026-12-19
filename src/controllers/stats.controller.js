@@ -3,7 +3,7 @@ const prisma = require('../utils/prisma');
 const activeVacancyWhere = () => ({
   status: 'APPROVED',
   OR: [{ deadline: null }, { deadline: { gte: new Date() } }],
-  company: { isVerified: true },
+  company: { isVerified: true, status: 'VERIFIED' },
 });
 
 // GET /api/stats - Public stats for homepage
@@ -11,7 +11,7 @@ const getPublicStats = async (req, res) => {
   try {
     const [totalJobs, totalCompanies, totalSeekers, totalCategories] = await Promise.all([
       prisma.job.count({ where: activeVacancyWhere() }),
-      prisma.company.count({ where: { isVerified: true } }),
+      prisma.company.count({ where: { isVerified: true, status: 'VERIFIED' } }),
       prisma.user.count({ where: { role: 'JOB_SEEKER' } }),
       prisma.jobCategory.count({ where: { isActive: true } }),
     ]);
@@ -43,6 +43,30 @@ const getLatestJobs = async (req, res) => {
   }
 };
 
+const getFeaturedJobs = async (req, res) => {
+  try {
+    const now = new Date();
+    const jobs = await prisma.job.findMany({
+      where: {
+        ...activeVacancyWhere(),
+        isFeatured: true,
+        AND: [{ OR: [{ featuredUntil: null }, { featuredUntil: { gte: now } }] }],
+      },
+      include: {
+        company: { select: { id: true, name: true, logoUrl: true, location: true } },
+        category: { select: { name: true, slug: true } },
+        _count: { select: { applications: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 6,
+    });
+    return res.json({ success: true, data: { jobs } });
+  } catch (error) {
+    console.error('Get featured vacancies error:', error);
+    return res.status(500).json({ success: false, message: 'Failed to fetch featured vacancies.' });
+  }
+};
+
 // GET /api/stats/popular-categories
 const getPopularCategories = async (req, res) => {
   try {
@@ -62,7 +86,7 @@ const getPopularCategories = async (req, res) => {
 const getFeaturedCompanies = async (req, res) => {
   try {
     const companies = await prisma.company.findMany({
-      where: { isVerified: true },
+      where: { isVerified: true, status: 'VERIFIED' },
       include: { _count: { select: { jobs: { where: activeVacancyWhere() } } } },
       take: 6,
       orderBy: { jobs: { _count: 'desc' } },
@@ -98,4 +122,4 @@ const getJobsByLocation = async (req, res) => {
   }
 };
 
-module.exports = { getPublicStats, getLatestJobs, getPopularCategories, getFeaturedCompanies, getJobsByLocation };
+module.exports = { getPublicStats, getLatestJobs, getFeaturedJobs, getPopularCategories, getFeaturedCompanies, getJobsByLocation };
