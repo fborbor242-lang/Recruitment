@@ -286,6 +286,19 @@ const markNotificationRead = async (req, res) => {
   }
 };
 
+const deleteNotification = async (req, res) => {
+  try {
+    const result = await prisma.notification.deleteMany({
+      where: { id: req.params.id, userId: req.user.id },
+    });
+    if (!result.count) return res.status(404).json({ success: false, message: 'Notification not found.' });
+    return res.json({ success: true, message: 'Notification deleted.' });
+  } catch (error) {
+    console.error('Delete notification error:', error);
+    return res.status(500).json({ success: false, message: 'Failed to delete notification.' });
+  }
+};
+
 const markAllNotificationsRead = async (req, res) => {
   try {
     await prisma.notification.updateMany({
@@ -311,5 +324,6 @@ module.exports = {
   getNotifications,
   getUnreadNotificationCount,
   markNotificationRead,
+  deleteNotification,
   markAllNotificationsRead,
 };

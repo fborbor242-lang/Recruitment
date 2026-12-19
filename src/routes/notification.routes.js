@@ -3,6 +3,7 @@ const {
   getNotifications,
   getUnreadNotificationCount,
   markNotificationRead,
+  deleteNotification,
   markAllNotificationsRead,
 } = require('../controllers/seeker.controller');
 const { authenticate, authorize } = require('../middleware/auth');
@@ -12,5 +13,6 @@ router.get('/', getNotifications);
 router.get('/unread-count', getUnreadNotificationCount);
 router.patch('/read-all', markAllNotificationsRead);
 router.patch('/:id/read', markNotificationRead);
+router.delete('/:id', deleteNotification);
 
 module.exports = router;

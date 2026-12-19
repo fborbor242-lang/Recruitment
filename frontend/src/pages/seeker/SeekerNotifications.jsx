@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Bell, Check } from 'lucide-react'
+import { Bell, Check, Trash2 } from 'lucide-react'
 import DashboardLayout from '../../components/DashboardLayout'
 import LoadingSpinner from '../../components/LoadingSpinner'
 import api from '../../lib/axios'
@@ -11,6 +11,7 @@ export default function SeekerNotifications({ navItems = seekerNav }) {
   const [unreadCount, setUnreadCount] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [deletingIds, setDeletingIds] = useState(() => new Set())
 
   const loadNotifications = async () => {
     const { data } = await api.get('/notifications')
@@ -49,6 +50,25 @@ export default function SeekerNotifications({ navItems = seekerNav }) {
     }
   }
 
+  const deleteNotification = async (notification) => {
+    if (deletingIds.has(notification.id)) return
+    setDeletingIds((current) => new Set(current).add(notification.id))
+    try {
+      await api.delete(`/notifications/${notification.id}`)
+      setNotifications((current) => current.filter((item) => item.id !== notification.id))
+      if (!notification.readAt) setUnreadCount((count) => Math.max(0, count - 1))
+      window.dispatchEvent(new Event('notifications-updated'))
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to delete notification.')
+    } finally {
+      setDeletingIds((current) => {
+        const next = new Set(current)
+        next.delete(notification.id)
+        return next
+      })
+    }
+  }
+
   if (loading) return <DashboardLayout navItems={navItems} title="Notifications"><div className="flex justify-center py-20"><LoadingSpinner /></div></DashboardLayout>
 
   return (
@@ -69,26 +89,43 @@ export default function SeekerNotifications({ navItems = seekerNav }) {
           </div>
         ) : (
           <div className="divide-y divide-gray-100">
-            {notifications.map((notification) => {
-              const content = (
-                <div className={`flex gap-3 rounded-lg px-3 py-4 ${notification.readAt ? '' : 'bg-primary-50/70'}`}>
-                  <span className={`mt-1 h-2.5 w-2.5 shrink-0 rounded-full ${notification.readAt ? 'bg-gray-200' : 'bg-primary-600'}`} />
-                  <div className="min-w-0 flex-1">
-                    <p className="font-medium text-gray-900">{notification.title}</p>
-                    <p className="mt-1 text-sm text-gray-600">{notification.body}</p>
-                    <p className="mt-2 text-xs text-gray-400">{new Date(notification.createdAt).toLocaleString()}</p>
-                  </div>
+            {notifications.map((notification) => (
+              <div key={notification.id} className={`flex gap-3 rounded-lg px-3 py-4 ${notification.readAt ? '' : 'bg-primary-50/70'}`}>
+                <span className={`mt-1 h-2.5 w-2.5 shrink-0 rounded-full ${notification.readAt ? 'bg-gray-200' : 'bg-primary-600'}`} />
+                <div className="min-w-0 flex-1">
+                  {notification.link ? (
+                    <Link to={notification.link} onClick={() => markRead(notification)} className="block rounded-md hover:text-primary-800">
+                      <p className="font-medium text-gray-900">{notification.title}</p>
+                      <p className="mt-1 text-sm text-gray-600">{notification.body}</p>
+                      <p className="mt-2 text-xs text-gray-400">{new Date(notification.createdAt).toLocaleString()}</p>
+                    </Link>
+                  ) : (
+                    <>
+                      <p className="font-medium text-gray-900">{notification.title}</p>
+                      <p className="mt-1 text-sm text-gray-600">{notification.body}</p>
+                      <p className="mt-2 text-xs text-gray-400">{new Date(notification.createdAt).toLocaleString()}</p>
+                    </>
+                  )}
+                </div>
+                <div className="flex shrink-0 items-center gap-3">
                   {!notification.readAt && (
-                    <button type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); markRead(notification) }} className="self-center text-xs font-medium text-primary-700 hover:underline">
+                    <button type="button" onClick={() => markRead(notification)} className="text-xs font-medium text-primary-700 hover:underline">
                       Mark read
                     </button>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => deleteNotification(notification)}
+                    disabled={deletingIds.has(notification.id)}
+                    aria-label={`Delete notification: ${notification.title}`}
+                    title="Delete notification"
+                    className="rounded-md p-2 text-gray-500 hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  </button>
                 </div>
-              )
-              return notification.link ? (
-                <Link key={notification.id} to={notification.link} onClick={() => markRead(notification)} className="block rounded-lg hover:bg-gray-50">{content}</Link>
-              ) : <div key={notification.id}>{content}</div>
-            })}
+              </div>
+            ))}
           </div>
         )}
       </section>
