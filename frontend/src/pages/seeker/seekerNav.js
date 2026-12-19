@@ -1,11 +1,32 @@
-import { LayoutDashboard, User, FileText, Search, Bookmark, Settings } from 'lucide-react'
+import {
+  Award,
+  Bell,
+  Bookmark,
+  Briefcase,
+  CalendarDays,
+  FileText,
+  GraduationCap,
+  LayoutDashboard,
+  MessageSquare,
+  Search,
+  Settings,
+  User,
+} from 'lucide-react'
 
 export const seekerNav = [
   { to: '/seeker', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/seeker/profile', label: 'My Profile', icon: User },
-  { to: '/seeker/cv', label: 'My CV', icon: FileText },
+  { to: '/seeker/cv', label: 'My CV / Resume', icon: FileText },
+  { to: '/seeker/education', label: 'Education', icon: GraduationCap },
+  { to: '/seeker/experience', label: 'Work Experience', icon: Briefcase },
+  { to: '/seeker/skills-certifications', label: 'Skills & Certifications', icon: Award },
   { to: '/seeker/jobs', label: 'Find Jobs', icon: Search },
   { to: '/seeker/saved-jobs', label: 'Saved Jobs', icon: Bookmark },
   { to: '/seeker/applications', label: 'My Applications', icon: FileText },
-  { to: '/seeker/settings', label: 'Settings', icon: Settings },
+  { to: '/seeker/application-tracking', label: 'Application Tracking', icon: FileText },
+  { to: '/seeker/interviews', label: 'Interviews', icon: CalendarDays },
+  { to: '/seeker/messages', label: 'Messages', icon: MessageSquare },
+  { to: '/seeker/notifications', label: 'Notifications', icon: Bell },
+  { to: '/seeker/job-alerts', label: 'Job Alerts', icon: Search },
+  { to: '/seeker/settings', label: 'Account Settings', icon: Settings },
 ]

@@ -1,6 +1,6 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Briefcase, LogOut, Menu, X, Bell } from 'lucide-react'
+import { ArrowLeft, Briefcase, LogOut, Menu, X } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 
 export default function DashboardLayout({ children, navItems, title }) {
@@ -10,15 +10,31 @@ export default function DashboardLayout({ children, navItems, title }) {
 
   const handleLogout = () => { logout(); navigate('/') }
 
+  useEffect(() => {
+    if (!sidebarOpen) return undefined
+
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') setSidebarOpen(false)
+    }
+    window.addEventListener('keydown', closeOnEscape)
+
+    return () => {
+      document.body.style.overflow = previousOverflow
+      window.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [sidebarOpen])
+
   return (
-    <div className="min-h-screen bg-gray-50 flex">
+    <div className="flex h-dvh min-h-0 overflow-hidden bg-gray-50">
       {/* Sidebar */}
-      <aside className={`fixed inset-y-0 left-0 z-50 flex w-60 flex-col overflow-hidden bg-gradient-to-b from-primary-800 to-primary-900 shadow-lg transform transition-transform duration-200 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} lg:relative lg:translate-x-0`}>
+      <aside id="dashboard-sidebar" className={`fixed inset-y-0 left-0 z-50 flex w-60 flex-col overflow-hidden bg-gradient-to-b from-primary-800 to-primary-900 shadow-lg transform transition-transform duration-200 ${sidebarOpen ? 'translate-x-0 visible' : '-translate-x-full invisible'} lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0 lg:visible`}>
         <div className="flex items-center justify-between p-5 border-b border-primary-700">
           <Link to="/" className="flex items-center gap-2 text-white font-bold text-lg transition-colors hover:text-primary-100">
             <Briefcase className="w-5 h-5" /> JobConnect
           </Link>
-          <button onClick={() => setSidebarOpen(false)} className="lg:hidden text-primary-100 hover:text-white"><X className="w-5 h-5" /></button>
+          <button type="button" aria-label="Close navigation" onClick={() => setSidebarOpen(false)} className="lg:hidden text-primary-100 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"><X className="w-5 h-5" /></button>
         </div>
 
         {/* User info */}
@@ -34,7 +50,7 @@ export default function DashboardLayout({ children, navItems, title }) {
           </div>
         </div>
 
-        <nav className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
+        <nav className="min-h-0 flex-1 touch-pan-y overflow-x-hidden overflow-y-auto overscroll-contain p-3 [-webkit-overflow-scrolling:touch]">
           <ul className="space-y-0.5">
             {navItems.map(({ to, label, icon: Icon }) => (
               <li key={to}>
@@ -52,21 +68,21 @@ export default function DashboardLayout({ children, navItems, title }) {
         </nav>
 
         <div className="p-3 border-t border-primary-700">
-          <button onClick={handleLogout} className="flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-sm font-medium text-red-200 hover:bg-white/10 hover:text-white transition-colors">
+          <button onClick={handleLogout} className="flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-sm font-medium text-red-200 hover:bg-white/10 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white">
             <LogOut className="w-4 h-4" /> Logout
           </button>
         </div>
       </aside>
 
       {/* Overlay */}
-      {sidebarOpen && <div className="fixed inset-0 bg-black/30 z-40 lg:hidden" onClick={() => setSidebarOpen(false)} />}
+      {sidebarOpen && <button type="button" aria-label="Close navigation" className="fixed inset-0 z-40 bg-black/30 lg:hidden" onClick={() => setSidebarOpen(false)} />}
 
       {/* Main content */}
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {/* Top bar */}
         <header className="bg-white border-b border-gray-100 px-4 sm:px-6 py-4 flex items-center justify-between sticky top-0 z-30">
           <div className="flex items-center gap-3">
-            <button onClick={() => setSidebarOpen(true)} className="lg:hidden text-gray-500">
+            <button type="button" aria-label="Open navigation" aria-controls="dashboard-sidebar" aria-expanded={sidebarOpen} onClick={() => setSidebarOpen(true)} className="lg:hidden text-gray-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
               <Menu className="w-5 h-5" />
             </button>
             <h1 className="text-lg font-bold text-gray-900">{title}</h1>
@@ -77,7 +93,7 @@ export default function DashboardLayout({ children, navItems, title }) {
           </Link>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 overflow-auto">
+        <main className="min-h-0 flex-1 overflow-auto p-4 sm:p-6">
           {children}
         </main>
       </div>

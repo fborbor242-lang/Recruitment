@@ -21,6 +21,7 @@ import SeekerApplications from './pages/seeker/SeekerApplications'
 import SeekerJobs from './pages/seeker/SeekerJobs'
 import SeekerSavedJobs from './pages/seeker/SeekerSavedJobs'
 import SeekerSettings from './pages/seeker/SeekerSettings'
+import SeekerFeaturePage from './pages/seeker/SeekerFeaturePage'
 
 // Employer dashboard
 import EmployerDashboard from './pages/employer/EmployerDashboard'
@@ -83,6 +84,14 @@ function App() {
           <Route path="/seeker/jobs" element={<ProtectedRoute roles={['JOB_SEEKER']}><SeekerJobs /></ProtectedRoute>} />
           <Route path="/seeker/saved-jobs" element={<ProtectedRoute roles={['JOB_SEEKER']}><SeekerSavedJobs /></ProtectedRoute>} />
           <Route path="/seeker/settings" element={<ProtectedRoute roles={['JOB_SEEKER']}><SeekerSettings /></ProtectedRoute>} />
+          <Route path="/seeker/education" element={<ProtectedRoute roles={['JOB_SEEKER']}><SeekerFeaturePage /></ProtectedRoute>} />
+          <Route path="/seeker/experience" element={<ProtectedRoute roles={['JOB_SEEKER']}><SeekerFeaturePage /></ProtectedRoute>} />
+          <Route path="/seeker/skills-certifications" element={<ProtectedRoute roles={['JOB_SEEKER']}><SeekerFeaturePage /></ProtectedRoute>} />
+          <Route path="/seeker/application-tracking" element={<ProtectedRoute roles={['JOB_SEEKER']}><SeekerFeaturePage /></ProtectedRoute>} />
+          <Route path="/seeker/interviews" element={<ProtectedRoute roles={['JOB_SEEKER']}><SeekerFeaturePage /></ProtectedRoute>} />
+          <Route path="/seeker/messages" element={<ProtectedRoute roles={['JOB_SEEKER']}><SeekerFeaturePage /></ProtectedRoute>} />
+          <Route path="/seeker/notifications" element={<ProtectedRoute roles={['JOB_SEEKER']}><SeekerFeaturePage /></ProtectedRoute>} />
+          <Route path="/seeker/job-alerts" element={<ProtectedRoute roles={['JOB_SEEKER']}><SeekerFeaturePage /></ProtectedRoute>} />
 
           {/* Employer */}
           <Route path="/employer" element={<ProtectedRoute roles={['EMPLOYER']}><EmployerDashboard /></ProtectedRoute>} />
