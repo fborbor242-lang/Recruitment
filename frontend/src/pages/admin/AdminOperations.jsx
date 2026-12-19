@@ -35,24 +35,42 @@ export function AdminLocations() {
 
   return (
     <Page title="Locations" loading={loading} error={error} message={message}>
-      <section className="grid gap-5 lg:grid-cols-[20rem_1fr]">
-        <form onSubmit={save} className="card h-fit space-y-3">
+      <section className="space-y-5">
+        <form onSubmit={save} className="card">
           <h2 className="font-semibold text-gray-900">Add location</h2>
-          <input className="input-field" placeholder="Location name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
-          <input className="input-field" placeholder="Code (optional)" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} />
-          <select className="input-field" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
-            {['COUNTRY', 'REGION', 'COUNTY', 'DISTRICT', 'CITY'].map((type) => <option key={type} value={type}>{type}</option>)}
-          </select>
-          <select className="input-field" value={form.parentId} onChange={(e) => setForm({ ...form, parentId: e.target.value })}>
-            <option value="">No parent</option>
-            {locations.filter((item) => item.isActive).map((item) => <option key={item.id} value={item.id}>{item.name} ({item.type})</option>)}
-          </select>
-          <button className="btn-primary w-full" disabled={saving}>{saving ? 'Saving...' : 'Save location'}</button>
+          <div className="mt-4 grid grid-cols-1 items-end gap-3 md:grid-cols-2 xl:grid-cols-5">
+            <input className="input-field" placeholder="Location name" aria-label="Location name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
+            <input className="input-field" placeholder="Code (optional)" aria-label="Location code" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} />
+            <select className="input-field" aria-label="Location type" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
+              {['COUNTRY', 'REGION', 'COUNTY', 'DISTRICT', 'CITY'].map((type) => <option key={type} value={type}>{type}</option>)}
+            </select>
+            <select className="input-field" aria-label="Parent location" value={form.parentId} onChange={(e) => setForm({ ...form, parentId: e.target.value })}>
+              <option value="">No parent</option>
+              {locations.filter((item) => item.isActive).map((item) => <option key={item.id} value={item.id}>{item.name} ({item.type})</option>)}
+            </select>
+            <button className="btn-primary" disabled={saving}>{saving ? 'Saving...' : 'Save location'}</button>
+          </div>
         </form>
         <div className="card overflow-x-auto">
           <table className="w-full min-w-[38rem] text-sm">
-            <thead><tr className="border-b text-left text-gray-500"><th className="pb-3">Name</th><th className="pb-3">Type</th><th className="pb-3">Code</th><th className="pb-3">Status</th></tr></thead>
-            <tbody className="divide-y">{locations.map((item) => <tr key={item.id}><td className="py-3 font-medium">{item.name}</td><td className="py-3 text-gray-600">{item.type}</td><td className="py-3 text-gray-600">{item.code || '-'}</td><td className="py-3">{item.isActive ? 'Active' : 'Inactive'}</td></tr>)}</tbody>
+            <thead className="sticky top-0 z-10 bg-gradient-to-r from-primary-800 to-primary-900">
+              <tr className="border-b border-primary-700 text-left text-xs uppercase tracking-wide text-white">
+                <th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">Name</th>
+                <th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">Type</th>
+                <th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">Code</th>
+                <th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {locations.map((item) => (
+                <tr key={item.id}>
+                  <td className="whitespace-nowrap px-4 py-3 font-medium">{item.name}</td>
+                  <td className="whitespace-nowrap px-4 py-3 text-gray-600">{item.type}</td>
+                  <td className="whitespace-nowrap px-4 py-3 text-gray-600">{item.code || '-'}</td>
+                  <td className="whitespace-nowrap px-4 py-3">{item.isActive ? 'Active' : 'Inactive'}</td>
+                </tr>
+              ))}
+            </tbody>
           </table>
           {!locations.length && <p className="py-10 text-center text-sm text-gray-500">No locations configured.</p>}
         </div>
@@ -81,20 +99,68 @@ export function AdminSubscriptions() {
   const setNumber = (key, value) => setForm({ ...form, [key]: Number(value) })
   return (
     <Page title="Subscriptions" loading={loading} error={error} message={message}>
-      <div className="grid gap-5 lg:grid-cols-[22rem_1fr]">
-        <form onSubmit={save} className="card h-fit space-y-3">
+      <div className="space-y-5">
+        <form onSubmit={save} className="card">
           <h2 className="font-semibold">Create subscription plan</h2>
-          <input className="input-field" placeholder="Plan name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
-          <textarea className="input-field min-h-20" placeholder="Description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
-          <div className="grid grid-cols-2 gap-2"><input className="input-field" type="number" min="0" step="0.01" value={form.price} onChange={(e) => setNumber('price', e.target.value)} /><input className="input-field" value={form.currency} onChange={(e) => setForm({ ...form, currency: e.target.value.toUpperCase() })} /></div>
-          <input className="input-field" type="number" min="0" value={form.jobPostingLimit} onChange={(e) => setNumber('jobPostingLimit', e.target.value)} placeholder="Job posting limit" />
-          <input className="input-field" type="number" min="1" value={form.vacancyDurationDays} onChange={(e) => setNumber('vacancyDurationDays', e.target.value)} placeholder="Vacancy duration (days)" />
-          <input className="input-field" type="number" min="0" value={form.featuredVacancies} onChange={(e) => setNumber('featuredVacancies', e.target.value)} placeholder="Featured vacancy allowance" />
-          <button className="btn-primary w-full" disabled={saving}>{saving ? 'Saving...' : 'Save plan'}</button>
+          <div className="mt-4 grid grid-cols-1 items-end gap-3 sm:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-8">
+            <input className="input-field" placeholder="Plan name" aria-label="Plan name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
+            <textarea className="input-field min-h-20" placeholder="Description" aria-label="Plan description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+            <input className="input-field" type="number" min="0" step="0.01" placeholder="Price" aria-label="Price" value={form.price} onChange={(e) => setNumber('price', e.target.value)} />
+            <input className="input-field" placeholder="Currency" aria-label="Currency" value={form.currency} onChange={(e) => setForm({ ...form, currency: e.target.value.toUpperCase() })} />
+            <input className="input-field" type="number" min="0" value={form.jobPostingLimit} onChange={(e) => setNumber('jobPostingLimit', e.target.value)} placeholder="Job posting limit" />
+            <input className="input-field" type="number" min="1" value={form.vacancyDurationDays} onChange={(e) => setNumber('vacancyDurationDays', e.target.value)} placeholder="Vacancy duration (days)" />
+            <input className="input-field" type="number" min="0" value={form.featuredVacancies} onChange={(e) => setNumber('featuredVacancies', e.target.value)} placeholder="Featured vacancy allowance" />
+            <button className="btn-primary" disabled={saving}>{saving ? 'Saving...' : 'Save plan'}</button>
+          </div>
         </form>
-        <section className="space-y-5">
-          <div className="card overflow-x-auto"><h2 className="mb-4 font-semibold">Plans</h2><table className="w-full min-w-[40rem] text-sm"><thead><tr className="border-b text-left text-gray-500"><th className="pb-3">Name</th><th className="pb-3">Price</th><th className="pb-3">Posting limit</th><th className="pb-3">Duration</th><th className="pb-3">Status</th></tr></thead><tbody className="divide-y">{data.plans.map((plan) => <tr key={plan.id}><td className="py-3 font-medium">{plan.name}</td><td className="py-3">{plan.currency} {plan.price}</td><td className="py-3">{plan.jobPostingLimit}</td><td className="py-3">{plan.vacancyDurationDays} days</td><td className="py-3">{plan.isActive ? 'Active' : 'Inactive'}</td></tr>)}</tbody></table></div>
-          <div className="card overflow-x-auto"><h2 className="mb-4 font-semibold">Institution subscriptions</h2><table className="w-full min-w-[40rem] text-sm"><thead><tr className="border-b text-left text-gray-500"><th className="pb-3">Institution</th><th className="pb-3">Plan</th><th className="pb-3">Status</th><th className="pb-3">Expires</th></tr></thead><tbody className="divide-y">{data.subscriptions.map((item) => <tr key={item.id}><td className="py-3">{item.company.name}</td><td className="py-3">{item.plan.name}</td><td className="py-3">{item.status}</td><td className="py-3">{new Date(item.expiresAt).toLocaleDateString()}</td></tr>)}</tbody></table>{!data.subscriptions.length && <p className="py-8 text-center text-sm text-gray-500">No institution subscriptions yet.</p>}</div>
+        <section className="card overflow-x-auto">
+          <h2 className="mb-4 font-semibold">Plans</h2>
+          <table className="w-full min-w-[40rem] text-sm">
+            <thead className="sticky top-0 z-10 bg-gradient-to-r from-primary-800 to-primary-900">
+              <tr className="border-b border-primary-700 text-left text-xs uppercase tracking-wide text-white">
+                <th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">Name</th>
+                <th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">Price</th>
+                <th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">Posting limit</th>
+                <th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">Duration</th>
+                <th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {data.plans.map((plan) => (
+                <tr key={plan.id}>
+                  <td className="whitespace-nowrap px-4 py-3 font-medium">{plan.name}</td>
+                  <td className="whitespace-nowrap px-4 py-3">{plan.currency} {plan.price}</td>
+                  <td className="whitespace-nowrap px-4 py-3">{plan.jobPostingLimit}</td>
+                  <td className="whitespace-nowrap px-4 py-3">{plan.vacancyDurationDays} days</td>
+                  <td className="whitespace-nowrap px-4 py-3">{plan.isActive ? 'Active' : 'Inactive'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+        <section className="card overflow-x-auto">
+          <h2 className="mb-4 font-semibold">Institution subscriptions</h2>
+          <table className="w-full min-w-[40rem] text-sm">
+            <thead className="sticky top-0 z-10 bg-gradient-to-r from-primary-800 to-primary-900">
+              <tr className="border-b border-primary-700 text-left text-xs uppercase tracking-wide text-white">
+                <th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">Institution</th>
+                <th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">Plan</th>
+                <th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">Status</th>
+                <th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">Expires</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {data.subscriptions.map((item) => (
+                <tr key={item.id}>
+                  <td className="whitespace-nowrap px-4 py-3">{item.company.name}</td>
+                  <td className="whitespace-nowrap px-4 py-3">{item.plan.name}</td>
+                  <td className="whitespace-nowrap px-4 py-3">{item.status}</td>
+                  <td className="whitespace-nowrap px-4 py-3">{new Date(item.expiresAt).toLocaleDateString()}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {!data.subscriptions.length && <p className="py-8 text-center text-sm text-gray-500">No institution subscriptions yet.</p>}
         </section>
       </div>
     </Page>

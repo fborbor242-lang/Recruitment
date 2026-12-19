@@ -149,7 +149,7 @@ export default function AdminCategories() {
                             onClick={() => startEdit(cat)}
                             title="Edit category"
                             aria-label={`Edit ${cat.name}`}
-                            className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                            className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-primary-700 transition-colors hover:bg-primary-50 hover:text-primary-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                           >
                             <Edit className="h-5 w-5" />
                           </button>
@@ -168,7 +168,7 @@ export default function AdminCategories() {
                               onClick={() => handleDelete(cat.id)}
                               title="Delete unused category"
                               aria-label={`Delete ${cat.name}`}
-                              className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+                              className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-red-600 transition-colors hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
                             >
                               <Trash2 className="h-5 w-5" />
                             </button>

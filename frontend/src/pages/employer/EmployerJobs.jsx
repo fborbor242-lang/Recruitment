@@ -82,7 +82,7 @@ export default function EmployerJobs() {
                       <div className="flex items-center gap-2">
                         <Link to={`/jobs/${job.id}`} className="text-gray-400 hover:text-blue-600 transition-colors" title="View"><Eye className="w-4 h-4" /></Link>
                         <button onClick={() => handleDelete(job.id)} disabled={deleting === job.id}
-                          className="text-gray-400 hover:text-red-600 transition-colors" title="Delete">
+                          className="text-red-600 hover:text-red-700 transition-colors" title="Delete">
                           <Trash2 className="w-4 h-4" />
                         </button>
                       </div>
