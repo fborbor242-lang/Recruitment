@@ -27,12 +27,14 @@ const allowedOrigins = [
   'http://localhost:3000',
   'https://jobconnect-frontend.vercel.app',
 ].filter(Boolean);
+const isRecruitmentVercelDeployment = (origin) =>
+  /^https:\/\/recruitment-[a-z0-9]+-francis-f200\.vercel\.app$/i.test(origin);
 
 app.use(
   cors({
     origin: function (origin, callback) {
       // Allow requests with no origin (mobile apps, curl, etc.)
-      if (!origin || allowedOrigins.includes(origin)) {
+      if (!origin || allowedOrigins.includes(origin) || isRecruitmentVercelDeployment(origin)) {
         callback(null, true);
       } else {
         callback(new Error('Not allowed by CORS'));
