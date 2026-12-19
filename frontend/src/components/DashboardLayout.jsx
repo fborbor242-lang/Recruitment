@@ -71,7 +71,7 @@ export default function DashboardLayout({ children, navItems, title }) {
             </button>
             <h1 className="text-lg font-bold text-gray-900">{title}</h1>
           </div>
-          <Link to="/" className="btn-secondary inline-flex items-center gap-2 text-sm py-2 px-3">
+          <Link to="/" className="btn-primary inline-flex items-center gap-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2">
             <ArrowLeft className="w-4 h-4" aria-hidden="true" />
             Public site
           </Link>
