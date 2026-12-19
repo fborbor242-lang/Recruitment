@@ -143,16 +143,36 @@ export default function AdminCategories() {
                         <span className={`badge ${cat.isActive ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'}`}>{cat.isActive ? 'Active' : 'Inactive'}</span>
                       </td>
                       <td className="whitespace-nowrap px-4 py-2.5">
-                        <div className="flex gap-2">
-                          <button onClick={() => startEdit(cat)} className="text-gray-400 hover:text-blue-600"><Edit className="w-4 h-4" /></button>
+                        <div className="flex items-center gap-2">
                           <button
+                            type="button"
+                            onClick={() => startEdit(cat)}
+                            title="Edit category"
+                            aria-label={`Edit ${cat.name}`}
+                            className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                          >
+                            <Edit className="h-5 w-5" />
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => toggleCategory(cat)}
                             title={cat.isActive ? 'Deactivate category' : 'Activate category'}
-                            className="text-gray-400 hover:text-primary-700"
+                            aria-label={`${cat.isActive ? 'Deactivate' : 'Activate'} ${cat.name}`}
+                            className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-primary-50 hover:text-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                           >
-                            {cat.isActive ? <ToggleRight className="w-4 h-4" /> : <ToggleLeft className="w-4 h-4" />}
+                            {cat.isActive ? <ToggleRight className="h-5 w-5" /> : <ToggleLeft className="h-5 w-5" />}
                           </button>
-                          {cat._count?.jobs === 0 && <button onClick={() => handleDelete(cat.id)} title="Delete unused category" className="text-gray-400 hover:text-red-600"><Trash2 className="w-4 h-4" /></button>}
+                          {cat._count?.jobs === 0 && (
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(cat.id)}
+                              title="Delete unused category"
+                              aria-label={`Delete ${cat.name}`}
+                              className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+                            >
+                              <Trash2 className="h-5 w-5" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
