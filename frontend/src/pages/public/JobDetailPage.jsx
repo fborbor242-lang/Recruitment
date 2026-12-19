@@ -17,6 +17,7 @@ export default function JobDetailPage() {
   const [loading, setLoading] = useState(true)
   const [applying, setApplying] = useState(false)
   const [coverLetter, setCoverLetter] = useState('')
+  const [screeningAnswers, setScreeningAnswers] = useState({})
   const [showApplyForm, setShowApplyForm] = useState(false)
   const [alreadyApplied, setAlreadyApplied] = useState(false)
   const [isSaved, setIsSaved] = useState(false)
@@ -68,7 +69,7 @@ export default function JobDetailPage() {
     e.preventDefault()
     setApplying(true)
     try {
-      await api.post('/applications', { jobId: id, coverLetter })
+      await api.post('/applications', { jobId: id, coverLetter, screeningAnswers })
       setAlreadyApplied(true)
       setShowApplyForm(false)
       setMessage({ type: 'success', text: 'Application submitted successfully!' })
@@ -151,6 +152,12 @@ export default function JobDetailPage() {
               </div>
             )}
 
+            {job.responsibilities && <div className="card"><h2 className="mb-3 text-lg font-semibold">Responsibilities</h2><div className="whitespace-pre-line text-sm leading-relaxed text-gray-600">{job.responsibilities}</div></div>}
+            {job.educationRequirements && <div className="card"><h2 className="mb-3 text-lg font-semibold">Education requirements</h2><div className="whitespace-pre-line text-sm leading-relaxed text-gray-600">{job.educationRequirements}</div></div>}
+            {job.experienceRequirements && <div className="card"><h2 className="mb-3 text-lg font-semibold">Experience requirements</h2><div className="whitespace-pre-line text-sm leading-relaxed text-gray-600">{job.experienceRequirements}</div></div>}
+            {job.skills && <div className="card"><h2 className="mb-3 text-lg font-semibold">Skills</h2><div className="whitespace-pre-line text-sm leading-relaxed text-gray-600">{job.skills}</div></div>}
+            {job.requiredDocuments && <div className="card"><h2 className="mb-3 text-lg font-semibold">Required application documents</h2><div className="whitespace-pre-line text-sm leading-relaxed text-gray-600">{job.requiredDocuments}</div></div>}
+
             {job.benefits && (
               <div className="card">
                 <h2 className="text-lg font-semibold mb-3">Benefits</h2>
@@ -173,6 +180,25 @@ export default function JobDetailPage() {
                     rows={5} value={coverLetter} onChange={(e) => setCoverLetter(e.target.value)}
                     className="input-field mb-4" placeholder="Introduce yourself and explain why you're a great fit..."
                   />
+                  {job.screeningQuestions?.length > 0 && (
+                    <div className="mb-4 space-y-3">
+                      <h3 className="font-semibold text-gray-900">Screening questions</h3>
+                      {job.screeningQuestions.map((question) => (
+                        <label key={question.id} className="block text-sm font-medium text-gray-700">
+                          {question.text}{question.required ? ' *' : ''}
+                          <textarea
+                            required={question.required}
+                            maxLength={2000}
+                            rows={2}
+                            value={screeningAnswers[question.id] || ''}
+                            onChange={(event) => setScreeningAnswers((current) => ({ ...current, [question.id]: event.target.value }))}
+                            className="input-field mt-1"
+                          />
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                  {job.applicationInstructions && <p className="mb-4 rounded-lg bg-blue-50 p-3 text-sm text-blue-800">{job.applicationInstructions}</p>}
                   <div className="flex gap-3">
                     <button type="submit" disabled={applying} className="btn-primary">
                       {applying ? 'Submitting...' : 'Submit Application'}

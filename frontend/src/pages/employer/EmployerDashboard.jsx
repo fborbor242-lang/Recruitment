@@ -1,43 +1,47 @@
 import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { LayoutDashboard, Briefcase, PlusCircle, Users, Building2 } from 'lucide-react'
 import DashboardLayout from '../../components/DashboardLayout'
 import StatusBadge from '../../components/StatusBadge'
 import LoadingSpinner from '../../components/LoadingSpinner'
 import api from '../../lib/axios'
-
-export const employerNav = [
-  { to: '/employer', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/employer/jobs', label: 'My Jobs', icon: Briefcase },
-  { to: '/employer/post-job', label: 'Post a Job', icon: PlusCircle },
-  { to: '/employer/profile', label: 'Company Profile', icon: Building2 },
-]
+import { employerNav } from './employerNav'
 
 export default function EmployerDashboard() {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
 
   useEffect(() => {
-    api.get('/dashboard/employer').then((res) => setData(res.data.data)).finally(() => setLoading(false))
+    api.get('/dashboard/employer')
+      .then((res) => setData(res.data.data))
+      .catch((err) => setError(err.response?.data?.message || 'Failed to load employer dashboard.'))
+      .finally(() => setLoading(false))
   }, [])
 
   if (loading) return <DashboardLayout navItems={employerNav} title="Employer Dashboard"><div className="flex justify-center py-20"><LoadingSpinner /></div></DashboardLayout>
+  if (error) return <DashboardLayout navItems={employerNav} title="Employer Dashboard"><p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p></DashboardLayout>
 
   const stats = data?.stats || {}
 
   return (
     <DashboardLayout navItems={employerNav} title="Employer Dashboard">
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-6">
+      <div className="grid grid-cols-2 gap-4 mb-6 md:grid-cols-3 xl:grid-cols-4">
         {[
-          { label: 'Total Jobs', value: stats.totalJobs || 0, color: 'bg-blue-50 text-blue-600' },
-          { label: 'Active Jobs', value: stats.activeJobs || 0, color: 'bg-green-50 text-green-600' },
-          { label: 'Pending', value: stats.pendingJobs || 0, color: 'bg-yellow-50 text-yellow-600' },
-          { label: 'Total Applicants', value: stats.totalApplications || 0, color: 'bg-purple-50 text-purple-600' },
-          { label: 'To Review', value: stats.pendingReview || 0, color: 'bg-orange-50 text-orange-600' },
-          { label: 'Hired', value: stats.hiredCount || 0, color: 'bg-teal-50 text-teal-600' },
+          { label: 'Total vacancies', value: stats.totalJobs || 0, color: 'text-blue-600' },
+          { label: 'Published', value: stats.activeJobs || 0, color: 'text-green-600' },
+          { label: 'Drafts', value: stats.draftJobs || 0, color: 'text-gray-600' },
+          { label: 'Pending approval', value: stats.pendingJobs || 0, color: 'text-yellow-700' },
+          { label: 'Closed', value: stats.closedJobs || 0, color: 'text-gray-700' },
+          { label: 'Expired', value: stats.expiredJobs || 0, color: 'text-red-600' },
+          { label: 'Applicants', value: stats.totalApplications || 0, color: 'text-purple-600' },
+          { label: 'To review', value: stats.pendingReview || 0, color: 'text-orange-600' },
+          { label: 'Shortlisted', value: stats.shortlistedCount || 0, color: 'text-primary-700' },
+          { label: 'Interviews', value: stats.scheduledInterviews || 0, color: 'text-indigo-600' },
+          { label: 'Hired', value: stats.hiredCount || 0, color: 'text-teal-600' },
+          { label: 'Vacancy views', value: stats.totalViews || 0, color: 'text-sky-700' },
         ].map(({ label, value, color }) => (
           <div key={label} className="card text-center">
-            <div className={`text-2xl font-bold ${color.split(' ')[1]}`}>{value}</div>
+            <div className={`text-2xl font-bold ${color}`}>{value}</div>
             <div className="text-xs text-gray-500 mt-1">{label}</div>
           </div>
         ))}
@@ -74,6 +78,7 @@ export default function EmployerDashboard() {
         <div className="card">
           <div className="flex justify-between items-center mb-4">
             <h2 className="font-semibold">Recent Applications</h2>
+            <Link to="/employer/applicants" className="text-sm text-primary-600 hover:underline">Review all</Link>
           </div>
           {data?.recentApplications?.length === 0 ? (
             <div className="text-center py-8 text-gray-400">No applications yet.</div>

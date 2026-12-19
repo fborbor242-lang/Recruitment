@@ -7,6 +7,7 @@ const authenticatedUserInclude = {
     select: {
       id: true, userId: true, name: true, description: true, website: true,
       location: true, industry: true, logoUrl: true, size: true, foundedYear: true,
+      organizationType: true, address: true, contactEmail: true, contactPhone: true,
       isVerified: true, status: true, verificationReason: true, verifiedAt: true,
     },
   },
@@ -158,4 +159,23 @@ const changePassword = async (req, res) => {
   }
 };
 
-module.exports = { register, login, getMe, changePassword };
+const updateAccountProfile = async (req, res) => {
+  const firstName = typeof req.body.firstName === 'string' ? req.body.firstName.trim() : '';
+  const lastName = typeof req.body.lastName === 'string' ? req.body.lastName.trim() : '';
+  if (!firstName || !lastName || firstName.length > 80 || lastName.length > 80) {
+    return res.status(400).json({ success: false, message: 'First and last names are required and must be 80 characters or fewer.' });
+  }
+  try {
+    const user = await prisma.user.update({
+      where: { id: req.user.id },
+      data: { firstName, lastName },
+      select: { id: true, email: true, firstName: true, lastName: true, role: true },
+    });
+    return res.json({ success: true, message: 'Account details updated.', data: { user } });
+  } catch (error) {
+    console.error('Update account profile error:', error);
+    return res.status(500).json({ success: false, message: 'Failed to update account details.' });
+  }
+};
+
+module.exports = { register, login, getMe, changePassword, updateAccountProfile };

@@ -1,7 +1,7 @@
 const router = require('express').Router();
 const { body } = require('express-validator');
-const { register, login, getMe, changePassword } = require('../controllers/auth.controller');
-const { authenticate } = require('../middleware/auth');
+const { register, login, getMe, changePassword, updateAccountProfile } = require('../controllers/auth.controller');
+const { authenticate, authorize } = require('../middleware/auth');
 const validate = require('../middleware/validate');
 
 // POST /api/auth/register
@@ -32,6 +32,7 @@ router.post(
 
 // GET /api/auth/me
 router.get('/me', authenticate, getMe);
+router.patch('/profile', authenticate, authorize('EMPLOYER'), updateAccountProfile);
 
 // PATCH /api/auth/change-password
 router.patch(

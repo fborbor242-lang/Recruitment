@@ -2,6 +2,8 @@ const multer = require('multer');
 const path = require('path');
 const { v4: uuidv4 } = require('uuid');
 const fs = require('fs');
+const verificationDir = path.join(__dirname, '../../uploads/private/company-verification');
+if (!fs.existsSync(verificationDir)) fs.mkdirSync(verificationDir, { recursive: true });
 
 // Ensure upload directory exists
 const uploadDir = path.join(__dirname, '../../uploads/private/cvs');
@@ -57,4 +59,70 @@ const handleCVUpload = (req, res, next) => {
   });
 };
 
-module.exports = { handleCVUpload };
+const verificationStorage = multer.diskStorage({
+  destination: (req, file, cb) => cb(null, verificationDir),
+  filename: (req, file, cb) => cb(null, `${uuidv4()}${path.extname(file.originalname).toLowerCase()}`),
+});
+
+const verificationUpload = multer({
+  storage: verificationStorage,
+  fileFilter: (req, file, cb) => {
+    const allowed = {
+      '.pdf': ['application/pdf'],
+      '.png': ['image/png'],
+      '.jpg': ['image/jpeg'],
+      '.jpeg': ['image/jpeg'],
+    };
+    const extension = path.extname(file.originalname).toLowerCase();
+    if (allowed[extension]?.includes(file.mimetype)) return cb(null, true);
+    return cb(new Error('Verification files must be PDF, PNG, or JPEG.'), false);
+  },
+  limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+}).single('document');
+
+const logoDir = path.join(__dirname, '../../uploads/private/company-logos');
+if (!fs.existsSync(logoDir)) fs.mkdirSync(logoDir, { recursive: true });
+const logoUpload = multer({
+  storage: multer.diskStorage({
+    destination: (req, file, cb) => cb(null, logoDir),
+    filename: (req, file, cb) => cb(null, `${uuidv4()}${path.extname(file.originalname).toLowerCase()}`),
+  }),
+  fileFilter: (req, file, cb) => {
+    const allowed = {
+      '.png': ['image/png'],
+      '.jpg': ['image/jpeg'],
+      '.jpeg': ['image/jpeg'],
+      '.webp': ['image/webp'],
+    };
+    const extension = path.extname(file.originalname).toLowerCase();
+    if (allowed[extension]?.includes(file.mimetype)) return cb(null, true);
+    return cb(new Error('Institution logos must be PNG, JPEG, or WebP images.'), false);
+  },
+  limits: { fileSize: 2 * 1024 * 1024, files: 1 },
+}).single('logo');
+
+const handleVerificationUpload = (req, res, next) => {
+  verificationUpload(req, res, (error) => {
+    if (error instanceof multer.MulterError) {
+      const message = error.code === 'LIMIT_FILE_SIZE'
+        ? 'Verification files must be 5MB or smaller.'
+        : error.message;
+      return res.status(400).json({ success: false, message });
+    }
+    if (error) return res.status(400).json({ success: false, message: error.message });
+    return next();
+  });
+};
+
+const handleLogoUpload = (req, res, next) => {
+  logoUpload(req, res, (error) => {
+    if (error instanceof multer.MulterError) {
+      const message = error.code === 'LIMIT_FILE_SIZE' ? 'Logo files must be 2MB or smaller.' : error.message;
+      return res.status(400).json({ success: false, message });
+    }
+    if (error) return res.status(400).json({ success: false, message: error.message });
+    return next();
+  });
+};
+
+module.exports = { handleCVUpload, handleVerificationUpload, handleLogoUpload };

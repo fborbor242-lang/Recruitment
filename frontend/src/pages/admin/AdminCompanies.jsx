@@ -8,6 +8,7 @@ import { adminNav } from './adminNav'
 
 const INSTITUTION_STATUSES = [
   ['PENDING_VERIFICATION', 'Pending verification'],
+  ['UNDER_REVIEW', 'Under review'],
   ['VERIFIED', 'Verified'],
   ['REJECTED', 'Rejected'],
   ['SUSPENDED', 'Suspended'],
@@ -17,7 +18,7 @@ export default function AdminCompanies({ verificationOnly = false }) {
   const [companies, setCompanies] = useState([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
-  const [statusFilter, setStatusFilter] = useState(verificationOnly ? 'PENDING_VERIFICATION' : '')
+  const [statusFilter, setStatusFilter] = useState('')
   const [page, setPage] = useState(1)
   const [pagination, setPagination] = useState({})
   const [error, setError] = useState('')
@@ -52,6 +53,18 @@ export default function AdminCompanies({ verificationOnly = false }) {
       if (!reason?.trim()) return
     } else if (!window.confirm(`Verify ${company.name} and allow it to publish eligible vacancies?`)) {
       return
+    }
+
+    const downloadDocument = async (document) => {
+      try {
+        const response = await api.get(`/companies/admin/verification-documents/${document.id}/download`, { responseType: 'blob' })
+        const url = URL.createObjectURL(response.data)
+        const link = window.document.createElement('a')
+        link.href = url; link.download = document.originalName; link.click()
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+      } catch (err) {
+        setError(err.response?.data?.message || 'Failed to download verification document.')
+      }
     }
 
     setUpdatingId(company.id)
@@ -132,6 +145,11 @@ export default function AdminCompanies({ verificationOnly = false }) {
                       <span className="ml-2 text-xs text-gray-500">{company.industry || 'Organization'}</span>
                       {company.verificationReason && <span className="ml-2 inline-block max-w-[12rem] truncate align-bottom text-xs text-amber-700" title={company.verificationReason}>Reason: {company.verificationReason}</span>}
                       {company.verificationNotes && <span className="ml-2 inline-block max-w-[12rem] truncate align-bottom text-xs text-gray-500" title={company.verificationNotes}>Internal: {company.verificationNotes}</span>}
+                      {company.verificationDocuments?.length > 0 && (
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          {company.verificationDocuments.map((document) => <button key={document.id} type="button" onClick={() => downloadDocument(document)} className="text-xs font-medium text-primary-700 hover:underline">Download {document.originalName}</button>)}
+                        </div>
+                      )}
                     </td>
                     <td className="whitespace-nowrap px-4 py-4 text-gray-600">{new Date(company.createdAt).toLocaleDateString()}</td>
                     <td className="whitespace-nowrap px-4 py-4 text-gray-600">{company.user ? `${company.user.firstName} ${company.user.lastName}` : '—'}</td>

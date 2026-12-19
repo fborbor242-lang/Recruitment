@@ -34,6 +34,14 @@ import EmployerJobs from './pages/employer/EmployerJobs'
 import EmployerPostJob from './pages/employer/EmployerPostJob'
 import EmployerApplicants from './pages/employer/EmployerApplicants'
 import EmployerProfile from './pages/employer/EmployerProfile'
+import EmployerVerification from './pages/employer/EmployerVerification'
+import EmployerInterviews from './pages/employer/EmployerInterviews'
+import EmployerMessages from './pages/employer/EmployerMessages'
+import EmployerReports from './pages/employer/EmployerReports'
+import EmployerSubscription from './pages/employer/EmployerSubscription'
+import EmployerSettings from './pages/employer/EmployerSettings'
+import EmployerJobPerformance from './pages/employer/EmployerJobPerformance'
+import { employerNav } from './pages/employer/employerNav'
 
 // Admin dashboard
 import AdminDashboard from './pages/admin/AdminDashboard'
@@ -102,8 +110,18 @@ function App() {
           <Route path="/employer" element={<ProtectedRoute roles={['EMPLOYER']}><EmployerDashboard /></ProtectedRoute>} />
           <Route path="/employer/jobs" element={<ProtectedRoute roles={['EMPLOYER']}><EmployerJobs /></ProtectedRoute>} />
           <Route path="/employer/post-job" element={<ProtectedRoute roles={['EMPLOYER']}><EmployerPostJob /></ProtectedRoute>} />
+          <Route path="/employer/jobs/:jobId/edit" element={<ProtectedRoute roles={['EMPLOYER']}><EmployerPostJob /></ProtectedRoute>} />
+          <Route path="/employer/jobs/:jobId/performance" element={<ProtectedRoute roles={['EMPLOYER']}><EmployerJobPerformance /></ProtectedRoute>} />
           <Route path="/employer/jobs/:jobId/applicants" element={<ProtectedRoute roles={['EMPLOYER']}><EmployerApplicants /></ProtectedRoute>} />
+          <Route path="/employer/applicants" element={<ProtectedRoute roles={['EMPLOYER']}><EmployerApplicants /></ProtectedRoute>} />
           <Route path="/employer/profile" element={<ProtectedRoute roles={['EMPLOYER']}><EmployerProfile /></ProtectedRoute>} />
+          <Route path="/employer/verification" element={<ProtectedRoute roles={['EMPLOYER']}><EmployerVerification /></ProtectedRoute>} />
+          <Route path="/employer/interviews" element={<ProtectedRoute roles={['EMPLOYER']}><EmployerInterviews /></ProtectedRoute>} />
+          <Route path="/employer/messages" element={<ProtectedRoute roles={['EMPLOYER']}><EmployerMessages /></ProtectedRoute>} />
+          <Route path="/employer/notifications" element={<ProtectedRoute roles={['EMPLOYER']}><SeekerNotifications navItems={employerNav} /></ProtectedRoute>} />
+          <Route path="/employer/reports" element={<ProtectedRoute roles={['EMPLOYER']}><EmployerReports /></ProtectedRoute>} />
+          <Route path="/employer/subscription" element={<ProtectedRoute roles={['EMPLOYER']}><EmployerSubscription /></ProtectedRoute>} />
+          <Route path="/employer/settings" element={<ProtectedRoute roles={['EMPLOYER']}><EmployerSettings /></ProtectedRoute>} />
 
           {/* Admin */}
           <Route path="/admin" element={<ProtectedRoute roles={['ADMIN']}><AdminDashboard /></ProtectedRoute>} />

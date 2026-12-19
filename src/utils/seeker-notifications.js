@@ -1,4 +1,24 @@
-const createNotification = (db, data) => db.notification.create({ data });
+const preferenceForNotification = (type) => ({
+  APPLICATION_SUBMITTED: 'applications',
+  APPLICATION_STATUS: 'applications',
+  APPLICATION_RECEIVED: 'applications',
+  MESSAGE: 'messages',
+  INTERVIEW: 'interviews',
+  INSTITUTION_VERIFICATION: 'institutionUpdates',
+  SUBSCRIPTION: 'institutionUpdates',
+}[type]);
+
+const createNotification = async (db, data) => {
+  const preference = preferenceForNotification(data.type);
+  if (preference) {
+    const user = await db.user.findUnique({
+      where: { id: data.userId },
+      select: { notificationPreferences: true },
+    });
+    if (user?.notificationPreferences?.[preference] === false) return null;
+  }
+  return db.notification.create({ data });
+};
 
 const notifyMatchingJobAlerts = async (db, jobId) => {
   const job = await db.job.findUnique({
@@ -64,6 +84,7 @@ const notifyInterview = async (db, { userId, jobTitle, scheduledAt }) => {
 };
 
 module.exports = {
+  createNotification,
   notifyMatchingJobAlerts,
   notifyApplicationStatus,
   notifyUnreadMessage,

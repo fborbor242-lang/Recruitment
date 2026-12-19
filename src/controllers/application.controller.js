@@ -1,10 +1,10 @@
 const prisma = require('../utils/prisma');
-const { notifyApplicationStatus } = require('../utils/seeker-notifications');
+const { notifyApplicationStatus, createNotification } = require('../utils/seeker-notifications');
 
 // POST /api/applications (job seeker)
 const applyForJob = async (req, res) => {
   try {
-    const { jobId, coverLetter } = req.body;
+    const { jobId, coverLetter, screeningAnswers } = req.body;
 
     // Check job exists and is approved
     const job = await prisma.job.findUnique({ where: { id: jobId }, include: { company: true } });
@@ -20,6 +20,27 @@ const applyForJob = async (req, res) => {
     if (job.deadline && new Date() > job.deadline) {
       return res.status(400).json({ success: false, message: 'Application deadline has passed.' });
     }
+    const questions = Array.isArray(job.screeningQuestions) ? job.screeningQuestions : [];
+    let normalizedScreeningAnswers = undefined;
+    if (questions.some((question) => question.required) && screeningAnswers === undefined) {
+      return res.status(400).json({ success: false, message: 'Please answer all required screening questions.' });
+    }
+    if (screeningAnswers !== undefined) {
+      if (!screeningAnswers || typeof screeningAnswers !== 'object' || Array.isArray(screeningAnswers)) {
+        return res.status(400).json({ success: false, message: 'Screening answers must be provided as an answer object.' });
+      }
+      const questionIds = new Set(questions.map((question) => question.id));
+      if (Object.keys(screeningAnswers).some((key) => !questionIds.has(key))
+        || Object.values(screeningAnswers).some((answer) => typeof answer !== 'string' || answer.length > 2000)) {
+        return res.status(400).json({ success: false, message: 'One or more screening answers are invalid.' });
+      }
+      if (questions.some((question) => question.required && !String(screeningAnswers[question.id] || '').trim())) {
+        return res.status(400).json({ success: false, message: 'Please answer all required screening questions.' });
+      }
+      normalizedScreeningAnswers = Object.fromEntries(questions
+        .filter((question) => screeningAnswers[question.id] !== undefined)
+        .map((question) => [question.id, { question: question.text, answer: screeningAnswers[question.id] }]));
+    }
 
     // Check duplicate
     const existing = await prisma.application.findUnique({
@@ -31,7 +52,7 @@ const applyForJob = async (req, res) => {
 
     const application = await prisma.$transaction(async (tx) => {
       const created = await tx.application.create({
-        data: { jobId, userId: req.user.id, coverLetter },
+        data: { jobId, userId: req.user.id, coverLetter, screeningAnswers: normalizedScreeningAnswers },
         include: {
           job: { include: { company: { select: { name: true } }, category: true } },
         },
@@ -39,14 +60,19 @@ const applyForJob = async (req, res) => {
       await tx.applicationStatusEvent.create({
         data: { applicationId: created.id, changedById: req.user.id, status: 'PENDING' },
       });
-      await tx.notification.create({
-        data: {
-          userId: req.user.id,
-          type: 'APPLICATION_SUBMITTED',
-          title: 'Application submitted',
-          body: `Your application for ${created.job.title} was submitted successfully.`,
-          link: '/seeker/applications',
-        },
+      await createNotification(tx, {
+        userId: req.user.id,
+        type: 'APPLICATION_SUBMITTED',
+        title: 'Application submitted',
+        body: `Your application for ${created.job.title} was submitted successfully.`,
+        link: '/seeker/applications',
+      });
+      await createNotification(tx, {
+        userId: job.company.userId,
+        type: 'APPLICATION_RECEIVED',
+        title: 'New vacancy application',
+        body: `${req.user.firstName} ${req.user.lastName} applied for ${job.title}.`,
+        link: `/employer/jobs/${job.id}/applicants`,
       });
       return created;
     });
@@ -148,18 +174,8 @@ const withdrawApplication = async (req, res) => {
 };
 
 // GET /api/applications/job/:jobId (employer)
-const getJobApplications = async (req, res) => {
-  try {
-    const { jobId } = req.params;
-
-    // Verify this employer owns the job
-    const job = await prisma.job.findUnique({ where: { id: jobId }, include: { company: true } });
-    if (!job) return res.status(404).json({ success: false, message: 'Job not found.' });
-    if (req.user.role !== 'ADMIN' && job.company.userId !== req.user.id) {
-      return res.status(403).json({ success: false, message: 'Not authorized.' });
-    }
-
-    const userSelect = req.user.role === 'ADMIN'
+const applicationApplicantSelect = (userId, role) => {
+  const userSelect = role === 'ADMIN'
       ? { id: true, firstName: true, lastName: true, email: true }
       : {
         id: true, firstName: true, lastName: true, email: true,
@@ -177,26 +193,108 @@ const getJobApplications = async (req, res) => {
           select: { id: true, name: true, issuingOrganization: true, issuedAt: true, expiresAt: true },
         },
       };
+  return {
+    id: true,
+    jobId: true,
+    status: true,
+    notes: true,
+    screeningAnswers: true,
+    createdAt: true,
+    coverLetter: true,
+    statusHistory: {
+      select: { id: true, status: true, createdAt: true },
+      orderBy: { createdAt: 'asc' },
+    },
+    interviews: {
+      select: { id: true, scheduledAt: true, location: true, meetingUrl: true, status: true, seekerResponse: true, outcome: true },
+      orderBy: { scheduledAt: 'asc' },
+    },
+    _count: { select: { messages: { where: { recipientId: userId, readAt: null } } } },
+    user: { select: userSelect },
+    job: { select: { id: true, title: true, screeningQuestions: true, category: { select: { name: true } } } },
+  };
+};
 
-    const applications = await prisma.application.findMany({
-      where: { jobId },
-      select: {
-        id: true,
-        status: true,
-        createdAt: true,
-        coverLetter: true,
-        interviews: {
-          select: { id: true, scheduledAt: true, location: true, meetingUrl: true, status: true, seekerResponse: true },
-          orderBy: { scheduledAt: 'asc' },
-        },
-        _count: { select: { messages: { where: { recipientId: req.user.id, readAt: null } } } },
-        user: { select: userSelect },
-      },
-      orderBy: { createdAt: 'desc' },
-    });
-
-    return res.json({ success: true, data: { applications } });
+const getJobApplications = async (req, res) => {
+  try {
+    const { jobId } = req.params;
+    const { status, search } = req.query;
+    const page = Number(req.query.page || 1);
+    const limit = Number(req.query.limit || 25);
+    const validStatuses = ['PENDING', 'REVIEWED', 'SHORTLISTED', 'INTERVIEW_SCHEDULED', 'INTERVIEWED', 'ASSESSMENT', 'OFFERED', 'REJECTED', 'HIRED', 'WITHDRAWN'];
+    if (!Number.isInteger(page) || page < 1 || !Number.isInteger(limit) || limit < 1 || limit > 100) {
+      return res.status(400).json({ success: false, message: 'Page must be positive and limit must be between 1 and 100.' });
+    }
+    if (status && !validStatuses.includes(status)) return res.status(400).json({ success: false, message: 'Invalid application status filter.' });
+    const job = await prisma.job.findUnique({ where: { id: jobId }, include: { company: true } });
+    if (!job) return res.status(404).json({ success: false, message: 'Job not found.' });
+    if (req.user.role !== 'ADMIN' && job.company.userId !== req.user.id) {
+      return res.status(403).json({ success: false, message: 'Not authorized.' });
+    }
+    const where = {
+      jobId,
+      ...(status && { status }),
+      ...(search && {
+        OR: [
+          { user: { firstName: { contains: search, mode: 'insensitive' } } },
+          { user: { lastName: { contains: search, mode: 'insensitive' } } },
+          { user: { email: { contains: search, mode: 'insensitive' } } },
+        ],
+      }),
+    };
+    const [applications, total] = await Promise.all([
+      prisma.application.findMany({
+        where,
+        select: applicationApplicantSelect(req.user.id, req.user.role),
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      prisma.application.count({ where }),
+    ]);
+    return res.json({ success: true, data: { applications, pagination: { page, limit, total, pages: Math.ceil(total / limit) } } });
   } catch (error) {
+    console.error('Get job applicants error:', error);
+    return res.status(500).json({ success: false, message: 'Failed to fetch applications.' });
+  }
+};
+
+const getEmployerApplications = async (req, res) => {
+  try {
+    if (!req.user.company) return res.json({ success: true, data: { applications: [], pagination: { total: 0 } } });
+    const { status, search } = req.query;
+    const page = Number(req.query.page || 1);
+    const limit = Number(req.query.limit || 50);
+    const validStatuses = ['PENDING', 'REVIEWED', 'SHORTLISTED', 'INTERVIEW_SCHEDULED', 'INTERVIEWED', 'ASSESSMENT', 'OFFERED', 'REJECTED', 'HIRED', 'WITHDRAWN'];
+    if (!Number.isInteger(page) || page < 1 || !Number.isInteger(limit) || limit < 1 || limit > 100) {
+      return res.status(400).json({ success: false, message: 'Page must be positive and limit must be between 1 and 100.' });
+    }
+    if (status && !validStatuses.includes(status)) return res.status(400).json({ success: false, message: 'Invalid application status filter.' });
+    const where = {
+      job: { companyId: req.user.company.id },
+      ...(status && { status }),
+      ...(search && {
+        OR: [
+          { user: { firstName: { contains: search, mode: 'insensitive' } } },
+          { user: { lastName: { contains: search, mode: 'insensitive' } } },
+          { user: { email: { contains: search, mode: 'insensitive' } } },
+          { job: { title: { contains: search, mode: 'insensitive' } } },
+        ],
+      }),
+    };
+    const [applications, total] = await Promise.all([
+      prisma.application.findMany({
+        where,
+        select: applicationApplicantSelect(req.user.id, req.user.role),
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      prisma.application.count({ where }),
+    ]);
+    return res.json({ success: true, data: { applications, pagination: { page, limit, total, pages: Math.ceil(total / limit) } } });
+  } catch (error) {
+    console.error('Get employer applicants error:', error);
     return res.status(500).json({ success: false, message: 'Failed to fetch applications.' });
   }
 };
@@ -207,7 +305,7 @@ const getAdminApplications = async (req, res) => {
     const { status, search, companyId, jobId } = req.query;
     const page = Number(req.query.page || 1);
     const limit = Number(req.query.limit || 20);
-    const validStatuses = ['PENDING', 'REVIEWED', 'SHORTLISTED', 'REJECTED', 'HIRED'];
+    const validStatuses = ['PENDING', 'REVIEWED', 'SHORTLISTED', 'INTERVIEW_SCHEDULED', 'INTERVIEWED', 'ASSESSMENT', 'OFFERED', 'REJECTED', 'HIRED', 'WITHDRAWN'];
     const from = req.query.from ? new Date(req.query.from) : null;
     const to = req.query.to ? new Date(req.query.to) : null;
     if (to && /^\d{4}-\d{2}-\d{2}$/.test(req.query.to)) to.setUTCHours(23, 59, 59, 999);
@@ -277,8 +375,11 @@ const updateApplicationStatus = async (req, res) => {
   try {
     const { id } = req.params;
     const { status, notes } = req.body;
+    if (notes !== undefined && (typeof notes !== 'string' || notes.length > 5000)) {
+      return res.status(400).json({ success: false, message: 'Private notes must be 5,000 characters or fewer.' });
+    }
 
-    const allowed = ['PENDING', 'REVIEWED', 'SHORTLISTED', 'REJECTED', 'HIRED'];
+    const allowed = ['PENDING', 'REVIEWED', 'SHORTLISTED', 'INTERVIEW_SCHEDULED', 'INTERVIEWED', 'ASSESSMENT', 'OFFERED', 'REJECTED', 'HIRED'];
     if (!allowed.includes(status)) {
       return res.status(400).json({ success: false, message: 'Invalid status.' });
     }
@@ -292,6 +393,9 @@ const updateApplicationStatus = async (req, res) => {
 
     if (application.job.company.userId !== req.user.id) {
       return res.status(403).json({ success: false, message: 'Not authorized.' });
+    }
+    if (application.status === 'WITHDRAWN') {
+      return res.status(409).json({ success: false, message: 'Withdrawn applications cannot be changed.' });
     }
 
     const updated = await prisma.$transaction(async (tx) => {
@@ -322,6 +426,7 @@ module.exports = {
   getMyApplications,
   withdrawApplication,
   getJobApplications,
+  getEmployerApplications,
   getAdminApplications,
   updateApplicationStatus,
 };

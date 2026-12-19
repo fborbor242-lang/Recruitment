@@ -52,7 +52,7 @@ export default function AdminApplications() {
           </div>
           <select value={status} onChange={(event) => { setStatus(event.target.value); setPage(1) }} className="input-field text-sm" aria-label="Filter by application status">
             <option value="">All statuses</option>
-            {['PENDING', 'REVIEWED', 'SHORTLISTED', 'REJECTED', 'HIRED'].map((value) => <option key={value} value={value}>{value.replace('_', ' ')}</option>)}
+            {['PENDING', 'REVIEWED', 'SHORTLISTED', 'INTERVIEW_SCHEDULED', 'INTERVIEWED', 'ASSESSMENT', 'OFFERED', 'REJECTED', 'HIRED', 'WITHDRAWN'].map((value) => <option key={value} value={value}>{value.replaceAll('_', ' ')}</option>)}
           </select>
           <input type="date" value={from} onChange={(event) => setFrom(event.target.value)} className="input-field text-sm" aria-label="From date" />
           <div className="flex gap-2">

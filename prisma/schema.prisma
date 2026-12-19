@@ -17,6 +17,7 @@ enum Role {
 }
 
 enum JobStatus {
+  DRAFT
   PENDING
   APPROVED
   REJECTED
@@ -26,6 +27,7 @@ enum JobStatus {
 
 enum CompanyStatus {
   PENDING_VERIFICATION
+  UNDER_REVIEW
   VERIFIED
   REJECTED
   SUSPENDED
@@ -35,6 +37,10 @@ enum ApplicationStatus {
   PENDING
   REVIEWED
   SHORTLISTED
+  INTERVIEW_SCHEDULED
+  INTERVIEWED
+  ASSESSMENT
+  OFFERED
   REJECTED
   HIRED
   WITHDRAWN
@@ -101,6 +107,8 @@ model User {
   privacyAcceptedAt DateTime?
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
+  notificationPreferences Json?
+  accountClosureRequestedAt DateTime?
 
   // Relations
   jobSeekerProfile    JobSeekerProfile?
@@ -123,6 +131,7 @@ model User {
   jobReports          JobReport[]
   reviewedJobReports  JobReport[]              @relation("JobReportReviewer")
   announcements       Announcement[]
+  verificationUploads CompanyVerificationDocument[] @relation("CompanyVerificationUploader")
 
   @@map("users")
 }
@@ -136,8 +145,13 @@ model Company {
   location           String?
   industry           String?
   logoUrl            String?
+  logoFileName       String?
   size               String?
   foundedYear        Int?
+  organizationType   String?
+  address            String?
+  contactEmail       String?
+  contactPhone       String?
   isVerified         Boolean       @default(false)
   status             CompanyStatus @default(PENDING_VERIFICATION)
   verificationReason String?
@@ -152,8 +166,26 @@ model Company {
   jobs          Job[]
   subscriptions InstitutionSubscription[]
   payments      Payment[]
+  verificationDocuments CompanyVerificationDocument[]
 
   @@map("companies")
+}
+
+model CompanyVerificationDocument {
+  id           String   @id @default(uuid())
+  companyId    String
+  uploadedById String
+  originalName String
+  storedName   String   @unique
+  mimeType     String
+  size         Int
+  createdAt    DateTime @default(now())
+
+  company  Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  uploadedBy User   @relation("CompanyVerificationUploader", fields: [uploadedById], references: [id], onDelete: Restrict)
+
+  @@index([companyId, createdAt])
+  @@map("company_verification_documents")
 }
 
 model JobCategory {
@@ -182,6 +214,14 @@ model Job {
   description      String
   requirements     String?
   benefits         String?
+  responsibilities String?
+  educationRequirements String?
+  experienceRequirements String?
+  skills           String?
+  positionCount    Int       @default(1)
+  requiredDocuments String?
+  applicationInstructions String?
+  screeningQuestions Json?
   location         String
   jobType          JobType   @default(FULL_TIME)
   salaryMin        Float?
@@ -240,6 +280,7 @@ model Application {
   jobId       String
   userId      String
   coverLetter String?
+  screeningAnswers Json?
   status      ApplicationStatus @default(PENDING)
   notes       String? // employer notes
   withdrawnAt DateTime?
@@ -378,6 +419,8 @@ model Interview {
   location       String?
   meetingUrl     String?
   instructions   String?
+  interviewType  String   @default("ONSITE")
+  outcome        String?
   status         String   @default("SCHEDULED")
   seekerResponse String   @default("PENDING")
   createdAt      DateTime @default(now())

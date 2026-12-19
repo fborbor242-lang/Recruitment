@@ -15,6 +15,8 @@ const statsRoutes = require('./routes/stats.routes');
 const adminRoutes = require('./routes/admin.routes');
 const reportRoutes = require('./routes/report.routes');
 const seekerRoutes = require('./routes/seeker.routes');
+const notificationRoutes = require('./routes/notification.routes');
+const employerRoutes = require('./routes/employer.routes');
 
 const app = express();
 
@@ -68,6 +70,8 @@ app.use('/api/stats', statsRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/seeker', seekerRoutes);
+app.use('/api/notifications', notificationRoutes);
+app.use('/api/employer', employerRoutes);
 
 // 404 handler
 app.use((req, res) => {

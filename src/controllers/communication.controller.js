@@ -1,5 +1,5 @@
 const prisma = require('../utils/prisma');
-const { notifyInterview, notifyUnreadMessage } = require('../utils/seeker-notifications');
+const { notifyApplicationStatus, notifyInterview, notifyUnreadMessage } = require('../utils/seeker-notifications');
 
 const getApplicationForParticipant = async (applicationId, user) => {
   const application = await prisma.application.findUnique({
@@ -91,6 +91,13 @@ const sendApplicationMessage = async (req, res) => {
           jobTitle: application.job.title,
           link: `/seeker/messages?application=${application.id}`,
         });
+      } else {
+        await notifyUnreadMessage(tx, {
+          recipientId,
+          senderName: `${req.user.firstName} ${req.user.lastName}`,
+          jobTitle: application.job.title,
+          link: '/employer/messages',
+        });
       }
       return created;
     });
@@ -130,7 +137,7 @@ const getMyInterviews = async (req, res) => {
 };
 
 const scheduleInterview = async (req, res) => {
-  const { scheduledAt, location, meetingUrl, instructions } = req.body;
+  const { scheduledAt, location, meetingUrl, instructions, interviewType = 'ONSITE' } = req.body;
   const scheduledDate = new Date(scheduledAt);
   if (!Number.isFinite(scheduledDate.getTime()) || scheduledDate <= new Date()) {
     return res.status(400).json({ success: false, message: 'Choose a valid future interview date and time.' });
@@ -138,6 +145,9 @@ const scheduleInterview = async (req, res) => {
   const interviewLocation = typeof location === 'string' ? location.trim() : '';
   const interviewUrl = typeof meetingUrl === 'string' ? meetingUrl.trim() : '';
   const interviewInstructions = typeof instructions === 'string' ? instructions.trim() : '';
+  if (!['ONSITE', 'VIDEO', 'PHONE'].includes(interviewType)) {
+    return res.status(400).json({ success: false, message: 'Choose a valid interview type.' });
+  }
   if (!interviewLocation && !interviewUrl) {
     return res.status(400).json({ success: false, message: 'Provide an interview location or meeting link.' });
   }
@@ -157,7 +167,7 @@ const scheduleInterview = async (req, res) => {
     const access = await getApplicationForParticipant(req.params.id, req.user);
     if (access.error === 'NOT_FOUND') return res.status(404).json({ success: false, message: 'Application not found.' });
     if (access.error || access.isSeeker) return res.status(403).json({ success: false, message: 'Only the employer for this vacancy can schedule an interview.' });
-    if (['REJECTED', 'WITHDRAWN'].includes(access.application.status)) {
+    if (['REJECTED', 'WITHDRAWN', 'HIRED'].includes(access.application.status)) {
       return res.status(409).json({ success: false, message: 'An interview cannot be scheduled for this application.' });
     }
     const interview = await prisma.$transaction(async (tx) => {
@@ -169,8 +179,15 @@ const scheduleInterview = async (req, res) => {
           location: interviewLocation || null,
           meetingUrl: interviewUrl || null,
           instructions: interviewInstructions || null,
+          interviewType,
         },
       });
+      if (access.application.status !== 'INTERVIEW_SCHEDULED') {
+        await tx.application.update({ where: { id: access.application.id }, data: { status: 'INTERVIEW_SCHEDULED' } });
+        await tx.applicationStatusEvent.create({
+          data: { applicationId: access.application.id, changedById: req.user.id, status: 'INTERVIEW_SCHEDULED' },
+        });
+      }
       await notifyInterview(tx, {
         userId: access.application.userId,
         jobTitle: access.application.job.title,
@@ -182,6 +199,126 @@ const scheduleInterview = async (req, res) => {
   } catch (error) {
     console.error('Schedule interview error:', error);
     return res.status(500).json({ success: false, message: 'Failed to schedule interview.' });
+  }
+};
+
+const getEmployerInterviews = async (req, res) => {
+  try {
+    const interviews = await prisma.interview.findMany({
+      where: { application: { job: { company: { userId: req.user.id } } } },
+      include: {
+        application: {
+          select: {
+            id: true,
+            status: true,
+            job: { select: { id: true, title: true } },
+            user: { select: { id: true, firstName: true, lastName: true, email: true } },
+          },
+        },
+      },
+      orderBy: [{ scheduledAt: 'asc' }, { createdAt: 'desc' }],
+    });
+    return res.json({ success: true, data: { interviews } });
+  } catch (error) {
+    console.error('Get employer interviews error:', error);
+    return res.status(500).json({ success: false, message: 'Failed to load interviews.' });
+  }
+};
+
+const updateEmployerInterview = async (req, res) => {
+  const { scheduledAt, location, meetingUrl, instructions, interviewType, status, outcome } = req.body;
+  const validStatuses = ['SCHEDULED', 'COMPLETED', 'CANCELLED'];
+  if (status !== undefined && !validStatuses.includes(status)) {
+    return res.status(400).json({ success: false, message: 'Choose a valid interview status.' });
+  }
+  if (status === 'COMPLETED' && !String(outcome || '').trim()) {
+    return res.status(400).json({ success: false, message: 'Add an interview outcome before marking it complete.' });
+  }
+  if (outcome !== undefined && (typeof outcome !== 'string' || outcome.length > 2000)) {
+    return res.status(400).json({ success: false, message: 'Interview outcome must be 2,000 characters or fewer.' });
+  }
+  if (interviewType !== undefined && !['ONSITE', 'VIDEO', 'PHONE'].includes(interviewType)) {
+    return res.status(400).json({ success: false, message: 'Choose a valid interview type.' });
+  }
+  const data = {};
+  if (scheduledAt !== undefined) {
+    const parsedDate = new Date(scheduledAt);
+    if (!Number.isFinite(parsedDate.getTime()) || parsedDate <= new Date()) {
+      return res.status(400).json({ success: false, message: 'Choose a valid future interview date and time.' });
+    }
+    data.scheduledAt = parsedDate;
+  }
+  if (location !== undefined) {
+    const value = typeof location === 'string' ? location.trim() : '';
+    if (value.length > 500) return res.status(400).json({ success: false, message: 'Location must be 500 characters or fewer.' });
+    data.location = value || null;
+  }
+  if (meetingUrl !== undefined) {
+    const value = typeof meetingUrl === 'string' ? meetingUrl.trim() : '';
+    if (value) {
+      try {
+        const parsed = new URL(value);
+        if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error('Invalid protocol');
+      } catch {
+        return res.status(400).json({ success: false, message: 'Meeting link must be a valid HTTP or HTTPS URL.' });
+      }
+    }
+    data.meetingUrl = value || null;
+  }
+  if (instructions !== undefined) {
+    const value = typeof instructions === 'string' ? instructions.trim() : '';
+    if (value.length > 2000) return res.status(400).json({ success: false, message: 'Instructions must be 2,000 characters or fewer.' });
+    data.instructions = value || null;
+  }
+  if (interviewType !== undefined) data.interviewType = interviewType;
+  if (status !== undefined) data.status = status;
+  if (outcome !== undefined) data.outcome = String(outcome).trim() || null;
+
+  try {
+    const interview = await prisma.$transaction(async (tx) => {
+      const current = await tx.interview.findFirst({
+        where: { id: req.params.id, application: { job: { company: { userId: req.user.id } } } },
+        include: { application: { select: { id: true, userId: true, status: true, job: { select: { title: true } } } } },
+      });
+      if (!current) return null;
+      if (current.status !== 'SCHEDULED') return { conflict: true };
+      if (status === 'SCHEDULED' || scheduledAt !== undefined) {
+        data.seekerResponse = 'PENDING';
+      }
+      const updated = await tx.interview.update({ where: { id: current.id }, data });
+      if (updated.status === 'COMPLETED' && current.application.status === 'INTERVIEW_SCHEDULED') {
+        await tx.application.update({ where: { id: current.application.id }, data: { status: 'INTERVIEWED' } });
+        await tx.applicationStatusEvent.create({
+          data: { applicationId: current.application.id, changedById: req.user.id, status: 'INTERVIEWED' },
+        });
+        await notifyApplicationStatus(tx, {
+          userId: current.application.userId,
+          job: current.application.job,
+        }, 'INTERVIEWED');
+      }
+      const detailsChanged = ['scheduledAt', 'location', 'meetingUrl', 'instructions', 'interviewType']
+        .some((field) => req.body[field] !== undefined);
+      if (detailsChanged || status === 'CANCELLED') {
+        await tx.notification.create({
+          data: {
+            userId: current.application.userId,
+            type: 'INTERVIEW',
+            title: status === 'CANCELLED' ? 'Interview cancelled' : 'Interview updated',
+            body: status === 'CANCELLED'
+              ? `The interview for ${current.application.job.title} was cancelled by the institution.`
+              : `The interview for ${current.application.job.title} was updated to ${updated.scheduledAt.toLocaleString()}.`,
+            link: '/seeker/interviews',
+          },
+        });
+      }
+      return updated;
+    });
+    if (!interview) return res.status(404).json({ success: false, message: 'Interview not found.' });
+    if (interview.conflict) return res.status(409).json({ success: false, message: 'Only scheduled interviews can be changed.' });
+    return res.json({ success: true, message: 'Interview updated.', data: { interview } });
+  } catch (error) {
+    console.error('Update employer interview error:', error);
+    return res.status(500).json({ success: false, message: 'Failed to update interview.' });
   }
 };
 
@@ -234,6 +371,8 @@ module.exports = {
   getApplicationMessages,
   sendApplicationMessage,
   getMyInterviews,
+  getEmployerInterviews,
   scheduleInterview,
+  updateEmployerInterview,
   respondToInterview,
 };

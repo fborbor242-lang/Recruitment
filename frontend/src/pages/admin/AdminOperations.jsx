@@ -171,12 +171,39 @@ export function AdminPayments() {
   const [data, setData] = useState({ payments: [], totals: [] })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  useEffect(() => { api.get('/admin/payments').then((res) => setData(res.data.data)).catch((err) => setError(err.response?.data?.message || 'Failed to load payments.')).finally(() => setLoading(false)) }, [])
+  const [message, setMessage] = useState('')
+  const [updating, setUpdating] = useState(null)
+  const load = () => api.get('/admin/payments').then((res) => setData(res.data.data))
+  useEffect(() => { load().catch((err) => setError(err.response?.data?.message || 'Failed to load payments.')).finally(() => setLoading(false)) }, [])
+  const reviewPayment = async (payment, status) => {
+    let confirmationReference = ''
+    let reason = ''
+    if (status === 'SUCCEEDED') {
+      confirmationReference = window.prompt('Enter the verified bank/mobile-money receipt reference:')
+      if (!confirmationReference?.trim()) return
+      if (!window.confirm(`Confirm that ${payment.currency} ${payment.amount} has been received and verified against reference ${confirmationReference.trim()}?`)) return
+    } else {
+      reason = window.prompt(`Why is this payment ${status.toLowerCase()}?`)
+      if (!reason?.trim()) return
+    }
+    setUpdating(payment.id); setError(''); setMessage('')
+    try {
+      await api.patch(`/admin/payments/${payment.id}/status`, { status, confirmationReference, reason })
+      await load()
+      setMessage(`Manual payment ${status.toLowerCase()}.`)
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to review payment.')
+    } finally { setUpdating(null) }
+  }
   const succeeded = data.totals.find((item) => item.status === 'SUCCEEDED')?._sum.amount || 0
   return (
-    <Page title="Payments" loading={loading} error={error}>
+    <Page title="Payments" loading={loading} error={error} message={message}>
       <section className="card mb-5"><p className="text-sm text-gray-500">Successful payment amount</p><p className="mt-1 text-2xl font-bold text-primary-700">{succeeded}</p></section>
-      <div className="card overflow-x-auto"><table className="w-full min-w-[42rem] text-sm"><thead><tr className="border-b text-left text-gray-500"><th className="pb-3">Institution</th><th className="pb-3">Reference</th><th className="pb-3">Amount</th><th className="pb-3">Status</th><th className="pb-3">Date</th></tr></thead><tbody className="divide-y">{data.payments.map((payment) => <tr key={payment.id}><td className="py-3">{payment.company.name}</td><td className="py-3">{payment.transactionRef || '-'}</td><td className="py-3">{payment.currency} {payment.amount}</td><td className="py-3">{payment.status}</td><td className="py-3">{new Date(payment.createdAt).toLocaleString()}</td></tr>)}</tbody></table>{!data.payments.length && <p className="py-10 text-center text-sm text-gray-500">No payment records. Payment processing is not enabled by this deployment.</p>}</div>
+      <div className="card overflow-x-auto">
+        <p className="mb-4 text-sm text-amber-800">Manual requests must be checked against an external payment receipt before they are confirmed. No online payment is processed here.</p>
+        <table className="w-full min-w-[54rem] text-sm"><thead><tr className="border-b text-left text-gray-500"><th className="pb-3">Institution</th><th className="pb-3">Reference</th><th className="pb-3">Amount</th><th className="pb-3">Status</th><th className="pb-3">Date</th><th className="pb-3">Actions</th></tr></thead><tbody className="divide-y">{data.payments.map((payment) => <tr key={payment.id}><td className="py-3">{payment.company.name}</td><td className="py-3">{payment.transactionRef || '-'}</td><td className="py-3">{payment.currency} {payment.amount}</td><td className="py-3">{payment.status}</td><td className="py-3">{new Date(payment.createdAt).toLocaleString()}</td><td className="py-3">{payment.status === 'PENDING' && payment.provider === 'MANUAL' ? <div className="flex gap-2"><button type="button" disabled={updating === payment.id} onClick={() => reviewPayment(payment, 'SUCCEEDED')} className="rounded bg-green-50 px-2 py-1 text-xs font-medium text-green-700 hover:bg-green-100 disabled:opacity-50">Confirm receipt</button><button type="button" disabled={updating === payment.id} onClick={() => reviewPayment(payment, 'FAILED')} className="rounded bg-red-50 px-2 py-1 text-xs font-medium text-red-700 hover:bg-red-100 disabled:opacity-50">Reject</button></div> : '—'}</td></tr>)}</tbody></table>
+        {!data.payments.length && <p className="py-10 text-center text-sm text-gray-500">No payment records. Online payment processing is not enabled by this deployment.</p>}
+      </div>
     </Page>
   )
 }

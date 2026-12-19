@@ -6,14 +6,14 @@ import LoadingSpinner from '../../components/LoadingSpinner'
 import api from '../../lib/axios'
 import { seekerNav } from './seekerNav'
 
-export default function SeekerNotifications() {
+export default function SeekerNotifications({ navItems = seekerNav }) {
   const [notifications, setNotifications] = useState([])
   const [unreadCount, setUnreadCount] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
   const loadNotifications = async () => {
-    const { data } = await api.get('/seeker/notifications')
+    const { data } = await api.get('/notifications')
     setNotifications(data.data.notifications)
     setUnreadCount(data.data.unreadCount)
   }
@@ -27,11 +27,11 @@ export default function SeekerNotifications() {
   const markRead = async (notification) => {
     if (notification.readAt) return
     try {
-      await api.patch(`/seeker/notifications/${notification.id}/read`)
+      await api.patch(`/notifications/${notification.id}/read`)
       const readAt = new Date().toISOString()
       setNotifications((current) => current.map((item) => item.id === notification.id ? { ...item, readAt } : item))
       setUnreadCount((count) => Math.max(0, count - 1))
-      window.dispatchEvent(new Event('seeker-notifications-updated'))
+      window.dispatchEvent(new Event('notifications-updated'))
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to mark notification as read.')
     }
@@ -39,20 +39,20 @@ export default function SeekerNotifications() {
 
   const markAllRead = async () => {
     try {
-      await api.patch('/seeker/notifications/read-all')
+      await api.patch('/notifications/read-all')
       const readAt = new Date().toISOString()
       setNotifications((current) => current.map((item) => ({ ...item, readAt: item.readAt || readAt })))
       setUnreadCount(0)
-      window.dispatchEvent(new Event('seeker-notifications-updated'))
+      window.dispatchEvent(new Event('notifications-updated'))
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to mark notifications as read.')
     }
   }
 
-  if (loading) return <DashboardLayout navItems={seekerNav} title="Notifications"><div className="flex justify-center py-20"><LoadingSpinner /></div></DashboardLayout>
+  if (loading) return <DashboardLayout navItems={navItems} title="Notifications"><div className="flex justify-center py-20"><LoadingSpinner /></div></DashboardLayout>
 
   return (
-    <DashboardLayout navItems={seekerNav} title="Notifications">
+    <DashboardLayout navItems={navItems} title="Notifications">
       {error && <p role="alert" className="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
       <section className="card mx-auto max-w-4xl">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">

@@ -1,6 +1,7 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
 import { MapPin, Clock, DollarSign, Briefcase, Building2, Star } from 'lucide-react'
+import api from '../lib/axios'
 
 const jobTypeColors = {
   FULL_TIME: 'bg-green-100 text-green-700',
@@ -12,6 +13,9 @@ const jobTypeColors = {
 }
 
 export default function JobCard({ job }) {
+  const logo = job.company?.logoUrl?.startsWith('/api/')
+    ? new URL(job.company.logoUrl, api.defaults.baseURL).toString()
+    : job.company?.logoUrl
   const salary = job.salaryMin || job.salaryMax
     ? `${job.currency} ${job.salaryMin ? job.salaryMin.toLocaleString() : '?'} – ${job.salaryMax ? job.salaryMax.toLocaleString() : '?'}`
     : null
@@ -21,8 +25,8 @@ export default function JobCard({ job }) {
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="w-12 h-12 bg-gray-100 rounded-lg flex items-center justify-center flex-shrink-0">
-            {job.company?.logoUrl ? (
-              <img src={job.company.logoUrl} alt={job.company.name} className="w-10 h-10 object-contain" />
+            {logo ? (
+              <img src={logo} alt={job.company.name} className="w-10 h-10 object-contain" />
             ) : (
               <Building2 className="w-6 h-6 text-gray-400" />
             )}

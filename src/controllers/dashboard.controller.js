@@ -174,7 +174,7 @@ const getEmployerDashboard = async (req, res) => {
       return res.json({
         success: true,
         data: {
-          stats: { totalJobs: 0, activeJobs: 0, totalApplications: 0, pendingReview: 0, hiredCount: 0 },
+          stats: { totalJobs: 0, activeJobs: 0, draftJobs: 0, pendingJobs: 0, closedJobs: 0, expiredJobs: 0, totalApplications: 0, pendingReview: 0, shortlistedCount: 0, scheduledInterviews: 0, hiredCount: 0, totalViews: 0, unreadNotifications: 0 },
           recentJobs: [],
           recentApplications: [],
         },
@@ -182,23 +182,38 @@ const getEmployerDashboard = async (req, res) => {
     }
 
     const companyId = req.user.company.id;
+    const now = new Date();
 
     const [
       totalJobs,
       activeJobs,
+      draftJobs,
       pendingJobs,
+      closedJobs,
+      expiredJobs,
       totalApplications,
       pendingReview,
+      shortlistedCount,
+      scheduledInterviews,
       hiredCount,
+      totalViews,
+      unreadNotifications,
       recentJobs,
       recentApplications,
     ] = await Promise.all([
       prisma.job.count({ where: { companyId } }),
-      prisma.job.count({ where: { companyId, status: 'APPROVED' } }),
+      prisma.job.count({ where: { companyId, status: 'APPROVED', OR: [{ deadline: null }, { deadline: { gte: now } }] } }),
+      prisma.job.count({ where: { companyId, status: 'DRAFT' } }),
       prisma.job.count({ where: { companyId, status: 'PENDING' } }),
+      prisma.job.count({ where: { companyId, status: 'CLOSED' } }),
+      prisma.job.count({ where: { companyId, status: 'APPROVED', deadline: { lt: now } } }),
       prisma.application.count({ where: { job: { companyId } } }),
-      prisma.application.count({ where: { job: { companyId }, status: 'PENDING' } }),
+      prisma.application.count({ where: { job: { companyId }, status: { in: ['PENDING', 'REVIEWED'] } } }),
+      prisma.application.count({ where: { job: { companyId }, status: 'SHORTLISTED' } }),
+      prisma.interview.count({ where: { application: { job: { companyId } }, status: 'SCHEDULED', scheduledAt: { gte: now } } }),
       prisma.application.count({ where: { job: { companyId }, status: 'HIRED' } }),
+      prisma.job.aggregate({ where: { companyId }, _sum: { viewCount: true } }),
+      prisma.notification.count({ where: { userId: req.user.id, readAt: null } }),
       prisma.job.findMany({
         where: { companyId },
         include: { category: true, _count: { select: { applications: true } } },
@@ -219,7 +234,11 @@ const getEmployerDashboard = async (req, res) => {
     return res.json({
       success: true,
       data: {
-        stats: { totalJobs, activeJobs, pendingJobs, totalApplications, pendingReview, hiredCount },
+        stats: {
+          totalJobs, activeJobs, draftJobs, pendingJobs, closedJobs, expiredJobs,
+          totalApplications, pendingReview, shortlistedCount, scheduledInterviews,
+          hiredCount, totalViews: totalViews._sum.viewCount || 0, unreadNotifications,
+        },
         recentJobs,
         recentApplications,
       },
@@ -284,7 +303,7 @@ const getAdminDashboard = async (req, res) => {
       prisma.application.count(),
       prisma.company.count(),
       prisma.company.count({ where: { status: 'VERIFIED' } }),
-      prisma.company.count({ where: { status: 'PENDING_VERIFICATION' } }),
+      prisma.company.count({ where: { status: { in: ['PENDING_VERIFICATION', 'UNDER_REVIEW'] } } }),
       prisma.company.count({ where: { status: 'REJECTED' } }),
       prisma.company.count({ where: { status: 'SUSPENDED' } }),
       prisma.jobCategory.count(),

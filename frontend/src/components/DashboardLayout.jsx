@@ -9,23 +9,24 @@ export default function DashboardLayout({ children, navItems = [], title }) {
   const navigate = useNavigate()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [unreadNotifications, setUnreadNotifications] = useState(0)
-  const hasNotificationsNav = navItems.some((item) => item.to === '/seeker/notifications')
+  const notificationsPath = navItems.find((item) => item.to.endsWith('/notifications'))?.to
+  const hasNotificationsNav = Boolean(notificationsPath)
 
   const handleLogout = () => { logout(); navigate('/') }
 
   useEffect(() => {
     if (!hasNotificationsNav) return undefined
     let active = true
-    const refreshUnreadCount = () => api.get('/seeker/notifications/unread-count')
+    const refreshUnreadCount = () => api.get('/notifications/unread-count')
       .then(({ data }) => {
         if (active) setUnreadNotifications(data.data.unreadCount)
       })
       .catch((error) => console.error('Failed to load unread notification badge:', error))
     refreshUnreadCount()
-    window.addEventListener('seeker-notifications-updated', refreshUnreadCount)
+    window.addEventListener('notifications-updated', refreshUnreadCount)
     return () => {
       active = false
-      window.removeEventListener('seeker-notifications-updated', refreshUnreadCount)
+      window.removeEventListener('notifications-updated', refreshUnreadCount)
     }
   }, [hasNotificationsNav])
 
@@ -48,7 +49,7 @@ export default function DashboardLayout({ children, navItems = [], title }) {
   return (
     <div className="flex h-dvh min-h-0 overflow-hidden bg-gray-50">
       {/* Sidebar */}
-      <aside id="dashboard-sidebar" className={`fixed inset-y-0 left-0 z-50 flex w-60 flex-col overflow-hidden bg-gradient-to-b from-primary-800 to-primary-900 shadow-lg transform transition-transform duration-200 ${sidebarOpen ? 'translate-x-0 visible' : '-translate-x-full invisible'} lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0 lg:visible`}>
+      <aside id="dashboard-sidebar" className={`print:hidden fixed inset-y-0 left-0 z-50 flex w-60 flex-col overflow-hidden bg-gradient-to-b from-primary-800 to-primary-900 shadow-lg transform transition-transform duration-200 ${sidebarOpen ? 'translate-x-0 visible' : '-translate-x-full invisible'} lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0 lg:visible`}>
         <div className="flex items-center justify-between p-5 border-b border-primary-700">
           <Link to="/" className="flex items-center gap-2 text-white font-bold text-lg transition-colors hover:text-primary-100">
             <Briefcase className="w-5 h-5" /> JobConnect
@@ -81,7 +82,7 @@ export default function DashboardLayout({ children, navItems = [], title }) {
                 >
                   <Icon className="w-4 h-4 shrink-0" />
                   <span className="min-w-0 flex-1 truncate">{label}</span>
-                  {to === '/seeker/notifications' && unreadNotifications > 0 && (
+                  {to === notificationsPath && unreadNotifications > 0 && (
                     <span className="rounded-full bg-primary-600 px-2 py-0.5 text-xs font-semibold text-white" aria-label={`${unreadNotifications} unread notifications`}>
                       {unreadNotifications > 99 ? '99+' : unreadNotifications}
                     </span>
@@ -105,7 +106,7 @@ export default function DashboardLayout({ children, navItems = [], title }) {
       {/* Main content */}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {/* Top bar */}
-        <header className="bg-white border-b border-gray-100 px-4 sm:px-6 py-4 flex items-center justify-between sticky top-0 z-30">
+        <header className="print:hidden bg-white border-b border-gray-100 px-4 sm:px-6 py-4 flex items-center justify-between sticky top-0 z-30">
           <div className="flex items-center gap-3">
             <button type="button" aria-label="Open navigation" aria-controls="dashboard-sidebar" aria-expanded={sidebarOpen} onClick={() => setSidebarOpen(true)} className="lg:hidden text-gray-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
               <Menu className="w-5 h-5" />

@@ -1,5 +1,6 @@
 const prisma = require('../utils/prisma');
 const { writeAudit } = require('../utils/audit');
+const { createNotification } = require('../utils/seeker-notifications');
 const VACANCY_MODERATION_KEY = 'VACANCY_MODERATION_ENABLED';
 
 const getSystemSettings = async (req, res) => {
@@ -235,6 +236,88 @@ const listPayments = async (req, res) => {
   }
 };
 
+const updatePaymentStatus = async (req, res) => {
+  const { status, confirmationReference, reason } = req.body;
+  if (!['SUCCEEDED', 'FAILED', 'CANCELLED'].includes(status)) {
+    return res.status(400).json({ success: false, message: 'Choose a valid payment decision.' });
+  }
+  const reference = typeof confirmationReference === 'string' ? confirmationReference.trim() : '';
+  if (status === 'SUCCEEDED' && !reference) {
+    return res.status(400).json({ success: false, message: 'Enter the external receipt or transaction reference after verifying payment.' });
+  }
+  if (reference.length > 150 || (reason !== undefined && (typeof reason !== 'string' || reason.length > 1000))) {
+    return res.status(400).json({ success: false, message: 'Payment reference or decision note is too long.' });
+  }
+
+  try {
+    const result = await prisma.$transaction(async (tx) => {
+      const current = await tx.payment.findUnique({
+        where: { id: req.params.id },
+        include: { subscription: { include: { plan: true } }, company: { select: { id: true, userId: true, name: true } } },
+      });
+      if (!current) return { error: 'NOT_FOUND' };
+      if (current.status !== 'PENDING') return { error: 'CONFLICT' };
+      if (current.provider !== 'MANUAL') return { error: 'NOT_MANUAL' };
+      if (status === 'SUCCEEDED' && !current.subscription) return { error: 'NO_SUBSCRIPTION' };
+
+      const payment = await tx.payment.update({
+        where: { id: current.id },
+        data: {
+          status,
+          ...(status === 'SUCCEEDED' && { transactionRef: reference }),
+          ...(status === 'FAILED' && { failureReason: String(reason || 'Payment was not confirmed.').trim() }),
+          ...(status === 'CANCELLED' && { failureReason: String(reason || 'Payment request cancelled.').trim() }),
+        },
+      });
+      if (current.subscription) {
+        if (status === 'SUCCEEDED') {
+          const now = new Date();
+          const expiresAt = new Date(now.getTime() + current.subscription.plan.vacancyDurationDays * 24 * 60 * 60 * 1000);
+          await tx.institutionSubscription.updateMany({
+            where: { companyId: current.companyId, status: 'ACTIVE', id: { not: current.subscription.id } },
+            data: { status: 'EXPIRED' },
+          });
+          await tx.institutionSubscription.update({
+            where: { id: current.subscription.id },
+            data: { status: 'ACTIVE', startsAt: now, expiresAt },
+          });
+        } else {
+          await tx.institutionSubscription.update({
+            where: { id: current.subscription.id },
+            data: { status: 'CANCELLED' },
+          });
+        }
+      }
+      await createNotification(tx, {
+        userId: current.company.userId,
+        type: 'SUBSCRIPTION',
+        title: status === 'SUCCEEDED' ? 'Subscription payment confirmed' : 'Subscription payment not confirmed',
+        body: status === 'SUCCEEDED'
+          ? `Manual payment ${reference} was verified and your subscription is active.`
+          : `Your manual subscription payment request was ${status.toLowerCase()}. ${String(reason || '').trim()}`,
+        link: '/employer/subscription',
+      });
+      await writeAudit(tx, req, {
+        action: `PAYMENT_${status}`,
+        entityType: 'PAYMENT',
+        entityId: payment.id,
+        reason: reason || reference || null,
+        previousData: { status: current.status, transactionRef: current.transactionRef },
+        newData: { status: payment.status, transactionRef: payment.transactionRef },
+      });
+      return { payment };
+    });
+    if (result.error === 'NOT_FOUND') return res.status(404).json({ success: false, message: 'Payment record not found.' });
+    if (result.error === 'CONFLICT') return res.status(409).json({ success: false, message: 'Only pending payments can be reviewed.' });
+    if (result.error === 'NOT_MANUAL') return res.status(409).json({ success: false, message: 'Only manual payment requests can be confirmed here.' });
+    if (result.error === 'NO_SUBSCRIPTION') return res.status(409).json({ success: false, message: 'This payment is not linked to a subscription.' });
+    return res.json({ success: true, message: `Manual payment marked ${status.toLowerCase()}.`, data: result });
+  } catch (error) {
+    console.error('Update payment status error:', error);
+    return res.status(500).json({ success: false, message: error.code === 'P2002' ? 'This transaction reference is already in use.' : 'Failed to update payment status.' });
+  }
+};
+
 const listAnnouncements = async (req, res) => {
   try {
     const announcements = await prisma.announcement.findMany({
@@ -377,6 +460,7 @@ module.exports = {
   listSubscriptionPlans,
   upsertSubscriptionPlan,
   listPayments,
+  updatePaymentStatus,
   listAnnouncements,
   upsertAnnouncement,
   getPublicAnnouncements,
