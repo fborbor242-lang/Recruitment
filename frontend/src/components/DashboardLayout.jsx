@@ -3,6 +3,7 @@ import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { Briefcase, LogOut, Menu, X } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import api from '../lib/axios'
+import ThemeToggle from './ThemeToggle'
 
 export default function DashboardLayout({ children, navItems = [], title }) {
   const { user, logout } = useAuth()
@@ -114,6 +115,7 @@ export default function DashboardLayout({ children, navItems = [], title }) {
             </button>
             <h1 className="text-lg font-bold text-gray-900">{title}</h1>
           </div>
+          <ThemeToggle />
         </header>
 
         <main className="min-h-0 flex-1 overflow-auto p-4 sm:p-6">

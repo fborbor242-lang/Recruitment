@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { Briefcase, Menu, X, ChevronDown, User, LogOut, LayoutDashboard } from 'lucide-react'
+import ThemeToggle from './ThemeToggle'
 
 export default function Navbar() {
   const { user, logout } = useAuth()
@@ -59,6 +60,7 @@ export default function Navbar() {
 
           {/* Auth section */}
           <div className="hidden md:flex items-center gap-3">
+            <ThemeToggle />
             {user ? (
               <div className="relative">
                 <button
@@ -121,6 +123,7 @@ export default function Navbar() {
       {/* Mobile menu */}
       {menuOpen && (
         <div className="md:hidden border-t border-gray-100 bg-white px-4 py-4 space-y-3">
+          <div className="flex justify-end"><ThemeToggle /></div>
           {navLinks.map((link) => (
             <NavLink key={link.to} to={link.to} end={link.to === '/'} className="block text-sm font-medium text-gray-700" onClick={() => setMenuOpen(false)}>
               {link.label}

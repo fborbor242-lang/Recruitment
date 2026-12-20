@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Briefcase } from 'lucide-react'
 import api from '../../lib/axios'
+import ThemeToggle from '../../components/ThemeToggle'
 
 export default function EmailActionPage() {
   const location = useLocation()
@@ -72,6 +73,7 @@ export default function EmailActionPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-primary-50 to-primary-100 flex items-center justify-center p-4">
+      <div className="fixed right-4 top-4 z-20"><ThemeToggle /></div>
       <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-xl">
         <Link
           to="/"

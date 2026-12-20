@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { ArrowLeft, Briefcase, Eye, EyeOff } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
+import ThemeToggle from '../../components/ThemeToggle'
 
 export default function LoginPage() {
   const navigate = useNavigate()
@@ -35,6 +36,7 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-primary-50 to-primary-100 flex items-center justify-center p-4">
+      <div className="fixed right-4 top-4 z-20"><ThemeToggle /></div>
       <div className="bg-white border-2 border-primary-500 rounded-2xl shadow-xl w-full max-w-md p-8">
         <Link
           to="/"
