@@ -14,6 +14,7 @@ import designImage from '../../assets/category-design.jpg'
 import salesImage from '../../assets/category-sales.jpg'
 import technologyImage from '../../assets/category-technology.jpg'
 import engineeringImage from '../../assets/category-engineering.jpg'
+import borborSaahLogo from '../../assets/borbor-saah-logo.jpg'
 
 const categoryImages = {
   education: educationImage,
@@ -81,77 +82,87 @@ export default function HomePage() {
       <Navbar />
 
       {/* Hero */}
-      <section className="bg-gradient-to-br from-primary-700 via-primary-600 to-primary-800 text-white py-20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <h1 className="text-4xl md:text-5xl font-bold mb-4 leading-tight">
-            Discover Great <span className="text-primary-200">Job Opportunities</span>
-          </h1>
-          <p className="text-primary-100 text-lg mb-10 max-w-2xl mx-auto">
-            Connect with trusted institutions and start your career journey today.
-          </p>
+      <section className="bg-gradient-to-br from-primary-700 via-primary-600 to-primary-800 py-14 text-white sm:py-20">
+        <div className="mx-auto grid max-w-7xl items-center gap-8 px-4 sm:px-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-12 lg:px-8">
+          <div className="flex justify-center lg:justify-start">
+            <img
+              src={borborSaahLogo}
+              alt="Borbor Saah logo"
+              className="h-40 w-40 rounded-full border-4 border-white/80 object-cover shadow-2xl ring-8 ring-white/10 sm:h-48 sm:w-48 lg:h-56 lg:w-56"
+            />
+          </div>
 
-          {/* Search box */}
-          <form onSubmit={handleSearch} className="bg-white rounded-2xl shadow-xl p-3 max-w-5xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
-            <div className="flex items-center gap-2 px-3">
-              <Search className="w-5 h-5 text-gray-400 flex-shrink-0" />
-              <input
-                type="text"
-                placeholder="Job title or keyword"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="w-full py-2 text-gray-800 outline-none text-sm"
-              />
-            </div>
-            <div className="flex items-center gap-2 px-3">
-              <Building2 className="w-5 h-5 text-gray-400 flex-shrink-0" />
-              <input
-                type="text"
-                placeholder="Institution"
-                value={institution}
-                onChange={(e) => setInstitution(e.target.value)}
-                className="w-full py-2 text-gray-800 outline-none text-sm"
-              />
-            </div>
-            <div className="flex items-center gap-2 px-3">
-              <MapPin className="w-5 h-5 text-gray-400 flex-shrink-0" />
-              <input
-                type="text"
-                placeholder="Location in Liberia"
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
-                className="w-full py-2 text-gray-800 outline-none text-sm"
-              />
-            </div>
-            <select
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              className="w-full px-3 py-2 text-gray-600 text-sm rounded-lg outline-none"
-              aria-label="Job category"
-            >
-              <option value="">All categories</option>
-              {categories.map((item) => <option key={item.id} value={item.slug}>{item.name}</option>)}
-            </select>
-            <button type="submit" className="btn-primary px-5 py-2.5 rounded-xl whitespace-nowrap">
-              Search Jobs
-            </button>
-          </form>
+          <div className="text-center">
+            <h1 className="mb-4 text-4xl font-bold leading-tight md:text-5xl">
+              Discover Great <span className="text-primary-200">Job Opportunities</span>
+            </h1>
+            <p className="mx-auto mb-10 max-w-2xl text-lg text-primary-100">
+              Connect with trusted institutions and start your career journey today.
+            </p>
 
-          {/* Stats */}
-          {stats && (
-            <div className="mt-12 grid grid-cols-2 md:grid-cols-4 gap-6 max-w-3xl mx-auto">
-              {[
-                { label: 'Live Jobs', value: stats.totalJobs.toLocaleString(), icon: Briefcase },
-                { label: 'Institutions', value: stats.totalCompanies.toLocaleString(), icon: Building2 },
-                { label: 'Job Seekers', value: stats.totalSeekers.toLocaleString(), icon: Users },
-                { label: 'Categories', value: stats.totalCategories, icon: TrendingUp },
-              ].map(({ label, value, icon: Icon }) => (
-                <div key={label} className="text-center">
-                  <div className="text-2xl font-bold text-white">{value}</div>
-                  <div className="text-primary-200 text-sm">{label}</div>
-                </div>
-              ))}
-            </div>
-          )}
+            {/* Search box */}
+            <form onSubmit={handleSearch} className="mx-auto grid max-w-5xl grid-cols-1 gap-2 rounded-2xl bg-white p-3 shadow-xl sm:grid-cols-2 lg:grid-cols-5">
+              <div className="flex items-center gap-2 px-3">
+                <Search className="w-5 h-5 text-gray-400 flex-shrink-0" />
+                <input
+                  type="text"
+                  placeholder="Job title or keyword"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="w-full py-2 text-gray-800 outline-none text-sm"
+                />
+              </div>
+              <div className="flex items-center gap-2 px-3">
+                <Building2 className="w-5 h-5 text-gray-400 flex-shrink-0" />
+                <input
+                  type="text"
+                  placeholder="Institution"
+                  value={institution}
+                  onChange={(e) => setInstitution(e.target.value)}
+                  className="w-full py-2 text-gray-800 outline-none text-sm"
+                />
+              </div>
+              <div className="flex items-center gap-2 px-3">
+                <MapPin className="w-5 h-5 text-gray-400 flex-shrink-0" />
+                <input
+                  type="text"
+                  placeholder="Location in Liberia"
+                  value={location}
+                  onChange={(e) => setLocation(e.target.value)}
+                  className="w-full py-2 text-gray-800 outline-none text-sm"
+                />
+              </div>
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                className="w-full px-3 py-2 text-gray-600 text-sm rounded-lg outline-none"
+                aria-label="Job category"
+              >
+                <option value="">All categories</option>
+                {categories.map((item) => <option key={item.id} value={item.slug}>{item.name}</option>)}
+              </select>
+              <button type="submit" className="btn-primary px-5 py-2.5 rounded-xl whitespace-nowrap">
+                Search Jobs
+              </button>
+            </form>
+
+            {/* Stats */}
+            {stats && (
+              <div className="mx-auto mt-12 grid max-w-3xl grid-cols-2 gap-6 md:grid-cols-4">
+                {[
+                  { label: 'Live Jobs', value: stats.totalJobs.toLocaleString(), icon: Briefcase },
+                  { label: 'Institutions', value: stats.totalCompanies.toLocaleString(), icon: Building2 },
+                  { label: 'Job Seekers', value: stats.totalSeekers.toLocaleString(), icon: Users },
+                  { label: 'Categories', value: stats.totalCategories, icon: TrendingUp },
+                ].map(({ label, value, icon: Icon }) => (
+                  <div key={label} className="text-center">
+                    <div className="text-2xl font-bold text-white">{value}</div>
+                    <div className="text-primary-200 text-sm">{label}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </section>
 
