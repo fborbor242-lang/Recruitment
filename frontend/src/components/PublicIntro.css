@@ -1,0 +1,191 @@
+.public-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  overflow: hidden;
+  place-items: center;
+  background:
+    radial-gradient(ellipse at 50% 76%, rgba(89, 46, 22, 0.45), transparent 49%),
+    radial-gradient(ellipse at 50% 100%, rgba(98, 42, 17, 0.48), transparent 40%),
+    #080b12;
+  color: #fff8df;
+  opacity: 1;
+  animation: intro-screen-exit 1s ease 7s both;
+  isolation: isolate;
+}
+
+.public-intro__atmosphere {
+  position: absolute;
+  inset: -10%;
+  z-index: -1;
+  background:
+    radial-gradient(circle at 50% 56%, rgba(255, 171, 49, 0.12), transparent 23%),
+    radial-gradient(ellipse at 15% 90%, rgba(239, 93, 24, 0.12), transparent 28%),
+    radial-gradient(ellipse at 85% 88%, rgba(255, 190, 62, 0.1), transparent 30%);
+  animation: intro-atmosphere 8s ease-out both;
+}
+
+.public-intro__fire {
+  position: absolute;
+  right: -9%;
+  bottom: -3%;
+  left: -9%;
+  height: min(68vh, 640px);
+  min-height: 320px;
+  pointer-events: none;
+  animation: intro-fire-rise 8s ease-out both;
+}
+
+.public-intro__fire::before {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 54%;
+  background:
+    radial-gradient(ellipse at 50% 100%, rgba(255, 195, 79, 0.46), transparent 66%),
+    linear-gradient(0deg, rgba(151, 53, 20, 0.34), transparent 72%);
+  content: '';
+  filter: blur(26px);
+}
+
+.public-intro__flames {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 -8px 26px rgba(255, 136, 35, 0.18));
+  transform-origin: center bottom;
+  animation: intro-flame-flicker 1.8s ease-in-out 4 alternate;
+}
+
+.public-intro__brand {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  width: min(88vw, 680px);
+  flex-direction: column;
+  align-items: center;
+  padding: 2rem 1rem;
+  text-align: center;
+  animation: intro-brand-reveal 1.35s cubic-bezier(0.2, 0.75, 0.25, 1) 0.55s both;
+}
+
+.public-intro__logo {
+  display: grid;
+  width: clamp(76px, 12vw, 112px);
+  aspect-ratio: 1;
+  place-items: center;
+  border: 1px solid rgba(255, 224, 153, 0.62);
+  border-radius: 30%;
+  background: linear-gradient(145deg, rgba(255, 231, 173, 0.2), rgba(170, 83, 27, 0.13));
+  box-shadow:
+    0 0 24px rgba(255, 197, 90, 0.34),
+    0 0 76px rgba(250, 133, 34, 0.2),
+    inset 0 0 26px rgba(255, 234, 187, 0.1);
+  color: #ffe4a3;
+  backdrop-filter: blur(8px);
+}
+
+.public-intro__logo svg {
+  width: 46%;
+  height: 46%;
+  stroke-width: 1.7;
+  filter: drop-shadow(0 0 12px rgba(255, 209, 113, 0.62));
+}
+
+.public-intro__name {
+  margin: 1.4rem 0 0;
+  color: #fff8e6;
+  font-size: clamp(1.55rem, 4vw, 2.65rem);
+  font-weight: 700;
+  letter-spacing: 0.025em;
+  line-height: 1.15;
+  text-shadow: 0 2px 22px rgba(255, 192, 90, 0.45);
+}
+
+.public-intro__tagline {
+  margin: 0.9rem 0 0;
+  color: #f7d99a;
+  font-size: clamp(0.8rem, 2.1vw, 1.08rem);
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  line-height: 1.6;
+  text-shadow: 0 1px 14px rgba(255, 184, 71, 0.45);
+}
+
+.public-intro__embers {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.public-intro__ember {
+  position: absolute;
+  bottom: -3%;
+  left: var(--ember-left);
+  width: var(--ember-size);
+  height: var(--ember-size);
+  border-radius: 9999px;
+  background: #ffd783;
+  box-shadow: 0 0 8px 2px rgba(255, 169, 55, 0.78);
+  opacity: 0;
+  animation: intro-ember-rise calc(8s - var(--ember-delay)) ease-out var(--ember-delay) both;
+}
+
+@keyframes intro-atmosphere {
+  0% { opacity: 0.1; transform: scale(0.92); }
+  45% { opacity: 1; transform: scale(1); }
+  82% { opacity: 0.9; }
+  100% { opacity: 0.25; }
+}
+
+@keyframes intro-screen-exit {
+  to { opacity: 0; visibility: hidden; pointer-events: none; }
+}
+
+@keyframes intro-fire-rise {
+  0% { opacity: 0.08; transform: translateY(28%) scaleY(0.65); }
+  20% { opacity: 0.86; transform: translateY(4%) scaleY(0.94); }
+  58% { opacity: 1; transform: translateY(0) scaleY(1); }
+  82% { opacity: 0.9; }
+  100% { opacity: 0.18; transform: translateY(12%) scaleY(0.78); }
+}
+
+@keyframes intro-flame-flicker {
+  from { transform: scaleY(0.96) skewX(-0.4deg); }
+  to { transform: scaleY(1.04) skewX(0.5deg); }
+}
+
+@keyframes intro-brand-reveal {
+  from { opacity: 0; transform: translateY(16px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes intro-ember-rise {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) scale(0.5); }
+  12% { opacity: 0.9; }
+  72% { opacity: 0.78; }
+  100% { opacity: 0; transform: translate3d(var(--ember-drift), -105vh, 0) scale(0.15); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .public-intro__atmosphere,
+  .public-intro__fire,
+  .public-intro__flames,
+  .public-intro__brand,
+  .public-intro__ember {
+    animation: none;
+  }
+
+  .public-intro__brand {
+    opacity: 1;
+    transform: none;
+  }
+
+  .public-intro__ember {
+    display: none;
+  }
+}
