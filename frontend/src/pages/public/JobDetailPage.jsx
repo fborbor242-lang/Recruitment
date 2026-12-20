@@ -106,49 +106,90 @@ export default function JobDetailPage() {
   const salary = job.salaryMin || job.salaryMax
     ? `${job.currency} ${job.salaryMin?.toLocaleString() || '?'} – ${job.salaryMax?.toLocaleString() || '?'}`
     : 'Not specified'
+  const formatDate = (value) => new Date(value).toLocaleDateString(undefined, { timeZone: 'UTC' })
 
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar />
 
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full flex-1">
-        <Link to="/jobs" className="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-primary-600 mb-6">
-          <ArrowLeft className="w-4 h-4" /> Back to Jobs
+      <div className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 lg:px-8">
+        <Link to="/jobs" className="mb-5 inline-flex items-center gap-2 text-sm font-medium text-gray-500 transition-colors hover:text-primary-600">
+          <ArrowLeft className="h-4 w-4" /> Back to jobs
         </Link>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Main content */}
-          <div className="lg:col-span-2 space-y-5">
-            <div className="card">
-              <div className="flex items-start gap-4">
-                <div className="w-16 h-16 bg-gray-100 rounded-xl flex items-center justify-center flex-shrink-0">
-                  <Building2 className="w-8 h-8 text-gray-400" />
+        <section className="mb-6 overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
+          <div className="h-1.5 bg-gradient-to-r from-primary-600 via-cyan-500 to-primary-300" />
+          <div className="p-5 sm:p-8">
+            <div className="flex items-start gap-4 sm:gap-5">
+              <div className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-2xl bg-primary-50 text-primary-700 sm:h-16 sm:w-16">
+                <Building2 className="h-7 w-7 sm:h-8 sm:w-8" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="mb-2 flex flex-wrap items-center gap-2">
+                  {job.category?.name && (
+                    <span className="rounded-full bg-primary-50 px-3 py-1 text-xs font-semibold text-primary-800">
+                      {job.category.name}
+                    </span>
+                  )}
+                  {job.jobType && (
+                    <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-gray-600">
+                      {job.jobType.replace('_', ' ')}
+                    </span>
+                  )}
                 </div>
-                <div>
-                  <h1 className="text-2xl font-bold text-gray-900">{job.title}</h1>
-                  <p className="mt-1 flex items-center gap-1.5 font-medium text-primary-700">
-                    {job.company?.name}
-                    {job.company?.isVerified && <span className="inline-flex items-center gap-1 rounded-full bg-primary-50 px-2 py-0.5 text-xs text-primary-800"><BadgeCheck className="h-3.5 w-3.5" />Verified</span>}
-                  </p>
-                  <div className="flex flex-wrap gap-3 mt-2 text-sm text-gray-500">
-                    <span className="flex items-center gap-1"><MapPin className="w-4 h-4" /> {job.location}</span>
-                    <span className="flex items-center gap-1"><DollarSign className="w-4 h-4" /> {salary}</span>
-                    <span className="flex items-center gap-1"><Briefcase className="w-4 h-4" /> {job.jobType?.replace('_', ' ')}</span>
-                    {job.deadline && <span className="flex items-center gap-1"><Calendar className="w-4 h-4" /> Deadline: {new Date(job.deadline).toLocaleDateString()}</span>}
-                  </div>
+                <h1 className="text-2xl font-bold leading-tight text-gray-900 sm:text-3xl">{job.title}</h1>
+                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+                  <span className="font-semibold text-gray-700">{job.company?.name}</span>
+                  {job.company?.isVerified ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-green-50 px-2.5 py-1 text-xs font-medium text-green-700">
+                      <BadgeCheck className="h-3.5 w-3.5" /> Verified employer
+                    </span>
+                  ) : (
+                    <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700">
+                      Not verified
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
 
+            <div className="mt-6 grid gap-4 border-t border-gray-100 pt-5 text-sm sm:grid-cols-2 lg:grid-cols-3">
+              <div className="flex min-w-0 items-center gap-3 text-gray-600">
+                <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl bg-gray-50 text-primary-700">
+                  <MapPin className="h-4 w-4" />
+                </span>
+                <span className="truncate">{job.location}</span>
+              </div>
+              <div className="flex min-w-0 items-center gap-3 text-gray-600">
+                <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl bg-gray-50 text-primary-700">
+                  <DollarSign className="h-4 w-4" />
+                </span>
+                <span className="font-semibold text-gray-900">{salary}</span>
+              </div>
+              {job.deadline && (
+                <div className="flex min-w-0 items-center gap-3 text-gray-600">
+                  <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl bg-gray-50 text-primary-700">
+                    <Calendar className="h-4 w-4" />
+                  </span>
+                  <span>Apply by <strong className="font-semibold text-gray-900">{formatDate(job.deadline)}</strong></span>
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+          {/* Main content */}
+          <div className="space-y-5">
             <div className="card">
-              <h2 className="text-lg font-semibold mb-3">Job Description</h2>
-              <div className="text-gray-600 text-sm leading-relaxed whitespace-pre-line">{job.description}</div>
+              <h2 className="mb-3 text-lg font-bold text-gray-900">Job description</h2>
+              <div className="whitespace-pre-line text-[15px] leading-7 text-gray-600">{job.description}</div>
             </div>
 
             {job.requirements && (
               <div className="card">
-                <h2 className="text-lg font-semibold mb-3">Requirements</h2>
-                <div className="text-gray-600 text-sm leading-relaxed whitespace-pre-line">{job.requirements}</div>
+                <h2 className="mb-3 text-lg font-bold text-gray-900">Requirements</h2>
+                <div className="whitespace-pre-line text-[15px] leading-7 text-gray-600">{job.requirements}</div>
               </div>
             )}
 
@@ -160,8 +201,8 @@ export default function JobDetailPage() {
 
             {job.benefits && (
               <div className="card">
-                <h2 className="text-lg font-semibold mb-3">Benefits</h2>
-                <div className="text-gray-600 text-sm leading-relaxed whitespace-pre-line">{job.benefits}</div>
+                <h2 className="mb-3 text-lg font-bold text-gray-900">Benefits</h2>
+                <div className="whitespace-pre-line text-[15px] leading-7 text-gray-600">{job.benefits}</div>
               </div>
             )}
 
@@ -217,13 +258,17 @@ export default function JobDetailPage() {
           </div>
 
           {/* Sidebar */}
-          <div className="space-y-5">
+          <div className="space-y-5 lg:sticky lg:top-6">
             {/* Apply button */}
-            <div className="card text-center">
+            <div className="rounded-2xl border border-primary-100 bg-white p-6 text-center shadow-sm">
+              <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-primary-50 text-primary-700">
+                <Briefcase className="h-5 w-5" />
+              </div>
+              <h2 className="mb-1 font-bold text-gray-900">Interested in this role?</h2>
               {!user ? (
                 <>
-                  <p className="text-sm text-gray-500 mb-3">Login to apply for this job</p>
-                  <Link to="/login" state={{ from: location.pathname }} className="btn-primary w-full block">Login to Apply</Link>
+                  <p className="mb-4 text-sm text-gray-500">Sign in to submit your application.</p>
+                  <Link to="/login" state={{ from: location.pathname }} className="btn-primary block w-full">Login to apply</Link>
                 </>
               ) : user.role === 'JOB_SEEKER' ? (
                 <>
@@ -255,16 +300,26 @@ export default function JobDetailPage() {
 
             {/* Job summary */}
             <div className="card">
-              <h3 className="font-semibold mb-3">Job Overview</h3>
-              <ul className="space-y-3 text-sm">
-                <li className="flex justify-between"><span className="text-gray-500">Category</span><span className="font-medium">{job.category?.name}</span></li>
-                <li className="flex justify-between"><span className="text-gray-500">Job Type</span><span className="font-medium">{job.jobType?.replace('_', ' ')}</span></li>
-                <li className="flex justify-between"><span className="text-gray-500">Location</span><span className="font-medium">{job.location}</span></li>
-                <li className="flex justify-between"><span className="text-gray-500">Salary</span><span className="font-medium">{salary}</span></li>
-                <li className="flex justify-between"><span className="text-gray-500">Posted</span><span className="font-medium">{new Date(job.createdAt).toLocaleDateString()}</span></li>
-                <li className="flex justify-between"><span className="text-gray-500">Applicants</span><span className="font-medium">{job._count?.applications || 0}</span></li>
-                <li className="flex justify-between"><span className="text-gray-500">Status</span><StatusBadge status={job.status} /></li>
-              </ul>
+              <h3 className="mb-4 text-base font-bold text-gray-900">Job overview</h3>
+              <dl className="divide-y divide-gray-100 text-sm">
+                {[
+                  ['Category', job.category?.name],
+                  ['Job type', job.jobType?.replace('_', ' ')],
+                  ['Location', job.location],
+                  ['Salary', salary],
+                  ['Posted', formatDate(job.createdAt)],
+                  ['Applicants', job._count?.applications || 0],
+                ].filter(([, value]) => value !== undefined && value !== null && value !== '').map(([label, value]) => (
+                  <div key={label} className="flex items-start justify-between gap-4 py-3 first:pt-0">
+                    <dt className="text-gray-500">{label}</dt>
+                    <dd className="text-right font-medium capitalize text-gray-800">{value}</dd>
+                  </div>
+                ))}
+                <div className="flex items-center justify-between gap-4 pt-3">
+                  <dt className="text-gray-500">Status</dt>
+                  <dd><StatusBadge status={job.status} /></dd>
+                </div>
+              </dl>
             </div>
 
             {user?.role === 'JOB_SEEKER' && (
@@ -301,17 +356,17 @@ export default function JobDetailPage() {
 
             {/* Company info */}
             <div className="card">
-              <h3 className="font-semibold mb-3">About {job.company?.name}</h3>
+              <h3 className="mb-3 text-base font-bold text-gray-900">About {job.company?.name}</h3>
               {job.company?.description && (
-                <p className="text-sm text-gray-600 mb-3 line-clamp-3">{job.company.description}</p>
+                <p className="mb-4 line-clamp-4 text-sm leading-6 text-gray-600">{job.company.description}</p>
               )}
               {job.company?.website && (
                 <a href={job.company.website} target="_blank" rel="noreferrer"
-                  className="text-sm text-primary-600 hover:underline flex items-center gap-1">
+                  className="mb-3 inline-flex items-center gap-2 text-sm font-medium text-primary-700 hover:underline">
                   Visit website <ExternalLink className="w-3.5 h-3.5" />
                 </a>
               )}
-              <Link to={`/companies/${job.company?.id}`} className="text-sm text-primary-600 hover:underline block mt-2">
+              <Link to={`/companies/${job.company?.id}`} className="block text-sm font-medium text-primary-700 hover:underline">
                 View company profile
               </Link>
             </div>
