@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
-import { Upload, CheckCircle, Download, Trash2 } from 'lucide-react'
+import { Upload, UploadCloud, CheckCircle, Download, Trash2, FileText } from 'lucide-react'
 import DashboardLayout from '../../components/DashboardLayout'
 import LoadingSpinner from '../../components/LoadingSpinner'
 import { useAuth } from '../../contexts/AuthContext'
@@ -101,39 +101,74 @@ export default function SeekerProfile() {
         )}
 
         {/* CV Upload Section */}
-        <div id="cv" className="card mb-6">
-          <h2 className="text-lg font-semibold mb-4">CV / Resume</h2>
-          {profile.cvUrl ? (
-            <div className="flex items-center justify-between p-3 bg-green-50 rounded-lg mb-4">
-              <div className="flex items-center gap-2">
-                <CheckCircle className="w-5 h-5 text-green-600" />
-                <span className="text-sm font-medium text-green-800">{profile.cvFileName || 'CV uploaded'}</span>
-              </div>
-              <div className="flex items-center gap-3">
-                <button type="button" onClick={handleCvDownload} className="inline-flex items-center gap-1 text-sm font-medium text-primary-700 hover:underline">
-                  <Download className="h-4 w-4" /> Download
-                </button>
-                <button type="button" onClick={handleCvDelete} className="inline-flex items-center gap-1 text-sm font-medium text-red-600 hover:text-red-700">
-                  <Trash2 className="h-4 w-4" /> Delete
-                </button>
+        <div id="cv" className="mb-6 overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-gray-100 p-5 sm:p-6">
+            <div className="flex items-center gap-3">
+              <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary-50 text-primary-700">
+                <FileText className="h-6 w-6" aria-hidden="true" />
+              </span>
+              <div>
+                <h2 className="text-lg font-bold text-gray-900">CV / Resume</h2>
+                <p className="mt-0.5 text-sm text-gray-500">Share your experience with potential employers.</p>
               </div>
             </div>
-          ) : (
-            <p className="text-sm text-gray-500 mb-4">No CV uploaded yet. Upload a PDF to allow employers to download it.</p>
-          )}
+            <span className={`rounded-full px-3 py-1 text-xs font-semibold ${profile.cvUrl ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-600'}`}>
+              {profile.cvUrl ? 'CV uploaded' : 'Not uploaded'}
+            </span>
+          </div>
 
-          <div className="flex items-center gap-3">
-            <label className="cursor-pointer flex-1">
-              <input type="file" accept=".pdf,.doc,.docx" className="hidden" onChange={(e) => setCvFile(e.target.files[0] || null)} />
-              <div className={`border-2 border-dashed rounded-lg p-4 text-center hover:border-primary-400 transition-colors ${cvFile ? 'border-primary-400 bg-primary-50' : 'border-gray-300'}`}>
-                <Upload className="w-6 h-6 mx-auto mb-1 text-gray-400" />
-                <span className="text-sm text-gray-500">{cvFile ? cvFile.name : 'Choose PDF, DOC, or DOCX (max 5MB)'}</span>
+          <div className="p-5 sm:p-6">
+            {profile.cvUrl ? (
+              <div className="flex flex-col gap-4 rounded-xl border border-green-100 bg-green-50/70 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-white text-green-700 shadow-sm">
+                    <CheckCircle className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium text-green-700">Your resume is available to employers</p>
+                    <p className="mt-0.5 truncate text-sm font-semibold text-gray-800" title={profile.cvFileName || 'CV uploaded'}>
+                      {profile.cvFileName || 'CV uploaded'}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 sm:flex-shrink-0">
+                  <button type="button" onClick={handleCvDownload} className="btn-secondary inline-flex items-center gap-2 px-3 py-2 text-sm">
+                    <Download className="h-4 w-4" aria-hidden="true" /> Download
+                  </button>
+                  <button type="button" onClick={handleCvDelete} className="inline-flex items-center gap-2 rounded-lg border border-red-200 bg-white px-3 py-2 text-sm font-medium text-red-600 transition-colors hover:bg-red-50">
+                    <Trash2 className="h-4 w-4" aria-hidden="true" /> Delete
+                  </button>
+                </div>
               </div>
-            </label>
-            {cvFile && (
-              <button onClick={handleCvUpload} disabled={uploading} className="btn-primary py-2 px-4 text-sm">
-                {uploading ? 'Uploading...' : 'Upload'}
-              </button>
+            ) : (
+              <div className="rounded-2xl border-2 border-dashed border-gray-200 bg-gray-50/70 px-5 py-7 text-center sm:px-8">
+                <span className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-white text-primary-700 shadow-sm">
+                  <UploadCloud className="h-6 w-6" aria-hidden="true" />
+                </span>
+                <h3 className="font-semibold text-gray-900">Make your CV work for you</h3>
+                <p className="mx-auto mt-1 max-w-md text-sm leading-6 text-gray-500">
+                  No CV uploaded yet. Add your latest resume so employers can review your experience and download a copy.
+                </p>
+
+                <div className="mt-5 flex flex-col items-center justify-center gap-3 sm:flex-row">
+                  <label htmlFor="cv-upload" className="btn-secondary inline-flex cursor-pointer items-center justify-center gap-2 px-5 py-2.5">
+                    <Upload className="h-4 w-4" aria-hidden="true" /> Choose a file
+                  </label>
+                  <input id="cv-upload" type="file" accept=".pdf,.doc,.docx" className="sr-only" onChange={(e) => setCvFile(e.target.files[0] || null)} />
+                  {cvFile && (
+                    <button type="button" onClick={handleCvUpload} disabled={uploading} className="btn-primary inline-flex items-center justify-center gap-2 px-5 py-2.5">
+                      <UploadCloud className="h-4 w-4" aria-hidden="true" /> {uploading ? 'Uploading...' : 'Upload resume'}
+                    </button>
+                  )}
+                </div>
+
+                {cvFile && (
+                  <p className="mx-auto mt-3 max-w-full truncate text-sm font-medium text-primary-700" title={cvFile.name}>
+                    Selected: {cvFile.name}
+                  </p>
+                )}
+                <p className="mt-4 text-xs text-gray-500">Accepted formats: PDF, DOC, or DOCX <span className="mx-1.5 text-gray-300">|</span> Maximum file size: 5 MB</p>
+              </div>
             )}
           </div>
         </div>

@@ -106,111 +106,124 @@ export default function JobsPage() {
     <div className="min-h-screen flex flex-col">
       <Navbar />
 
-      <div className="bg-primary-700 text-white py-10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <h1 className="text-3xl font-bold mb-2">Browse Jobs</h1>
-          <p className="text-primary-200">Find your perfect opportunity</p>
-          <form onSubmit={handleSearch} className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-            <div className="flex-1 relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-              <input
-                type="text" placeholder="Job title, keywords..."
-                value={search} onChange={(e) => setSearch(e.target.value)}
-                className="w-full pl-10 pr-4 py-2.5 rounded-xl border-0 text-gray-800 text-sm outline-none"
-              />
-            </div>
-            <input
-              type="text" placeholder="Institution..."
-              value={institution} onChange={(e) => setInstitution(e.target.value)}
-              className="px-4 py-2.5 rounded-xl border-0 text-gray-800 text-sm outline-none"
-            />
-            <input
-              type="text" placeholder="Location..."
-              value={location} onChange={(e) => setLocation(e.target.value)}
-              className="sm:w-48 px-4 py-2.5 rounded-xl border-0 text-gray-800 text-sm outline-none"
-            />
-            <button type="submit" className="bg-white text-primary-700 font-semibold px-6 py-2.5 rounded-xl hover:bg-gray-100 transition-colors">Search Jobs</button>
-          </form>
+      <section className="bg-gradient-to-br from-primary-800 via-primary-700 to-primary-700 text-white">
+        <div className="mx-auto max-w-7xl px-4 py-9 sm:px-6 sm:py-11 lg:px-8">
+          <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-primary-200">Career opportunities</p>
+          <h1 className="text-3xl font-bold sm:text-4xl">Find your next opportunity</h1>
+          <p className="mt-2 max-w-2xl text-sm text-primary-100 sm:text-base">Explore vacancies and discover the next step in your career.</p>
         </div>
-      </div>
+      </section>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1 w-full">
-        <div className="flex flex-col lg:flex-row gap-6">
-          {/* Sidebar filters */}
-          <aside className="lg:w-56 flex-shrink-0">
-            <div className="card">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="font-semibold flex items-center gap-2"><Filter className="w-4 h-4" /> Filters</h3>
-                {hasFilters && <button onClick={clearFilters} className="text-xs text-red-500 hover:underline">Clear all</button>}
-              </div>
-
-              <div className="mb-4">
-                <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2 block">Category</label>
-                <select value={category} onChange={(e) => { setCategory(e.target.value); setPage(1) }} className="input-field text-sm py-1.5">
-                  <option value="">All Categories</option>
-                  {categories.map((c) => <option key={c.id} value={c.slug}>{c.name}</option>)}
-                </select>
-              </div>
-
+      <div className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:px-8">
+        <form onSubmit={handleSearch} className="mb-8 rounded-2xl border border-gray-100 bg-white p-5 shadow-sm sm:p-6">
+          <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary-700">
+                <Filter className="h-5 w-5" aria-hidden="true" />
+              </span>
               <div>
-                <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2 block">Job Type</label>
-                <div className="space-y-1.5">
-                  {JOB_TYPES.map((type) => (
-                    <label key={type} className="flex items-center gap-2 cursor-pointer">
-                      <input type="radio" name="jobType" value={type} checked={jobType === type}
-                        onChange={() => { setJobType(type); setPage(1) }} className="text-primary-600" />
-                      <span className="text-sm text-gray-700">{type.replace('_', ' ')}</span>
-                    </label>
-                  ))}
-                  {jobType && (
-                    <button onClick={() => { setJobType(''); setPage(1) }} className="text-xs text-primary-600 hover:underline mt-1">Clear type</button>
-                  )}
-                </div>
-              </div>
-
-              <div className="mt-5">
-                <label htmlFor="work-arrangement" className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2 block">Work Arrangement</label>
-                <select id="work-arrangement" value={remote} onChange={(e) => { setRemote(e.target.value); setPage(1) }} className="input-field text-sm py-1.5">
-                  <option value="">All arrangements</option>
-                  <option value="true">Remote</option>
-                  <option value="false">On-site</option>
-                </select>
-              </div>
-
-              <div className="mt-5">
-                <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2 block">Salary range</label>
-                <div className="grid grid-cols-2 gap-2">
-                  <input aria-label="Minimum salary" type="number" min="0" placeholder="Min" value={minSalary} onChange={(e) => { setMinSalary(e.target.value); setPage(1) }} className="input-field text-sm py-1.5" />
-                  <input aria-label="Maximum salary" type="number" min="0" placeholder="Max" value={maxSalary} onChange={(e) => { setMaxSalary(e.target.value); setPage(1) }} className="input-field text-sm py-1.5" />
-                </div>
+                <h2 className="font-bold text-gray-900">Find the right vacancy</h2>
+                <p className="mt-1 text-sm text-gray-500">Showing approved, active vacancies from verified institutions.</p>
               </div>
             </div>
-          </aside>
+            {hasFilters && (
+              <button type="button" onClick={clearFilters} className="inline-flex items-center gap-1.5 text-sm font-medium text-gray-500 transition-colors hover:text-red-600">
+                <X className="h-4 w-4" aria-hidden="true" /> Clear filters
+              </button>
+            )}
+          </div>
 
-          {/* Job listing */}
-          <main className="flex-1">
-            <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 mb-5">
-              <p className="text-gray-600 text-sm">
-                {loading ? 'Loading...' : `${pagination.total || 0} jobs found`}
-              </p>
-              <label className="flex items-center gap-2 text-sm text-gray-600">
-                Sort by
-                <select value={sortBy} onChange={(e) => { setSortBy(e.target.value); setPage(1) }} className="input-field py-1.5">
-                  <option value="newest">Newest</option>
-                  <option value="oldest">Oldest</option>
-                  <option value="salary-high">Highest salary</option>
-                  <option value="salary-low">Lowest salary</option>
-                </select>
-              </label>
+          <div className="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <div>
+              <label htmlFor="job-search" className="mb-1.5 block text-sm font-semibold text-gray-700">Job title or keywords</label>
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" aria-hidden="true" />
+                <input id="job-search" type="text" placeholder="e.g. Accountant" value={search} onChange={(e) => setSearch(e.target.value)} className="input-field pl-10" />
+              </div>
             </div>
+
+            <div>
+              <label htmlFor="institution-search" className="mb-1.5 block text-sm font-semibold text-gray-700">Institution</label>
+              <input id="institution-search" type="text" placeholder="Institution name" value={institution} onChange={(e) => setInstitution(e.target.value)} className="input-field" />
+            </div>
+
+            <div>
+              <label htmlFor="location-search" className="mb-1.5 block text-sm font-semibold text-gray-700">Location</label>
+              <input id="location-search" type="text" placeholder="City, county, or region" value={location} onChange={(e) => setLocation(e.target.value)} className="input-field" />
+            </div>
+
+            <div>
+              <label htmlFor="category-filter" className="mb-1.5 block text-sm font-semibold text-gray-700">Category</label>
+              <select id="category-filter" value={category} onChange={(e) => { setCategory(e.target.value); setPage(1) }} className="input-field">
+                <option value="">All categories</option>
+                {categories.map((item) => <option key={item.id} value={item.slug}>{item.name}</option>)}
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="job-type-filter" className="mb-1.5 block text-sm font-semibold text-gray-700">Employment type</label>
+              <select id="job-type-filter" value={jobType} onChange={(e) => { setJobType(e.target.value); setPage(1) }} className="input-field">
+                <option value="">All types</option>
+                {JOB_TYPES.map((type) => <option key={type} value={type}>{type.replace('_', ' ')}</option>)}
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="work-arrangement" className="mb-1.5 block text-sm font-semibold text-gray-700">Work arrangement</label>
+              <select id="work-arrangement" value={remote} onChange={(e) => { setRemote(e.target.value); setPage(1) }} className="input-field">
+                <option value="">All arrangements</option>
+                <option value="true">Remote</option>
+                <option value="false">On-site</option>
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="minimum-salary" className="mb-1.5 block text-sm font-semibold text-gray-700">Minimum salary</label>
+              <input id="minimum-salary" type="number" min="0" placeholder="No minimum" value={minSalary} onChange={(e) => { setMinSalary(e.target.value); setPage(1) }} className="input-field" />
+            </div>
+
+            <div>
+              <label htmlFor="maximum-salary" className="mb-1.5 block text-sm font-semibold text-gray-700">Maximum salary</label>
+              <input id="maximum-salary" type="number" min="0" placeholder="No maximum" value={maxSalary} onChange={(e) => { setMaxSalary(e.target.value); setPage(1) }} className="input-field" />
+            </div>
+
+            <div>
+              <label htmlFor="job-sort" className="mb-1.5 block text-sm font-semibold text-gray-700">Sort by</label>
+              <select id="job-sort" value={sortBy} onChange={(e) => { setSortBy(e.target.value); setPage(1) }} className="input-field">
+                <option value="newest">Newest</option>
+                <option value="oldest">Oldest</option>
+                <option value="salary-high">Highest salary</option>
+                <option value="salary-low">Lowest salary</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="mt-6 flex flex-col gap-3 border-t border-gray-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-gray-500">
+              {loading ? 'Searching vacancies…' : `${pagination.total || 0} ${pagination.total === 1 ? 'vacancy' : 'vacancies'} found`}
+            </p>
+            <button type="submit" className="btn-primary inline-flex items-center justify-center gap-2 px-6 py-3">
+              <Search className="h-4 w-4" aria-hidden="true" /> Search vacancies
+            </button>
+          </div>
+        </form>
+
+        <main>
+          <div className="mb-5">
+            <h2 className="text-xl font-bold text-gray-900">Available vacancies</h2>
+            <p className="mt-1 text-sm text-gray-500">Explore roles matched to your interests and experience.</p>
+          </div>
 
             {loading ? (
               <div className="flex justify-center py-20"><LoadingSpinner text="Loading jobs..." /></div>
             ) : jobs.length === 0 ? (
-              <div className="text-center py-20">
-                <p className="text-gray-400 text-lg mb-2">No jobs found</p>
-                <p className="text-gray-400 text-sm">Try adjusting your search filters</p>
-                {hasFilters && <button onClick={clearFilters} className="mt-4 text-primary-600 hover:underline text-sm">Clear filters</button>}
+              <div className="rounded-2xl border border-dashed border-gray-200 bg-white px-6 py-14 text-center">
+                <span className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary-50 text-primary-700">
+                  <Search className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <h3 className="font-semibold text-gray-800">No vacancies found</h3>
+                <p className="mt-1 text-sm text-gray-500">Try changing your search terms or filters.</p>
+                {hasFilters && <button type="button" onClick={clearFilters} className="mt-4 text-sm font-medium text-primary-700 hover:underline">Clear filters</button>}
               </div>
             ) : (
               <>
@@ -235,8 +248,7 @@ export default function JobsPage() {
                 )}
               </>
             )}
-          </main>
-        </div>
+        </main>
       </div>
 
       <Footer />
