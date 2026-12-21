@@ -1,6 +1,6 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
-import { Briefcase, Mail, Phone, MapPin, Facebook, Twitter, Linkedin } from 'lucide-react'
+import { Briefcase, Mail, Phone, MapPin } from 'lucide-react'
 
 export default function Footer() {
   return (
@@ -9,24 +9,16 @@ export default function Footer() {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
           {/* Brand */}
           <div className="col-span-1 md:col-span-2">
-            <div className="flex items-center gap-2 text-white font-bold text-xl mb-4">
+            <Link to="/" className="mb-4 inline-flex items-center gap-2 text-xl font-bold text-white transition-colors hover:text-primary-300">
               <Briefcase className="w-6 h-6 text-primary-400" />
               <span>Liberia Job Portal</span>
-            </div>
-            <p className="text-gray-400 text-sm leading-relaxed mb-4">
+            </Link>
+            <p className="mb-4 max-w-md text-sm leading-relaxed text-gray-400">
               Connecting job seekers with trusted institutions across Liberia.
             </p>
-            <div className="flex gap-3">
-              <a href="#" className="w-9 h-9 bg-gray-800 rounded-lg flex items-center justify-center hover:bg-primary-600 transition-colors">
-                <Facebook className="w-4 h-4" />
-              </a>
-              <a href="#" className="w-9 h-9 bg-gray-800 rounded-lg flex items-center justify-center hover:bg-primary-600 transition-colors">
-                <Twitter className="w-4 h-4" />
-              </a>
-              <a href="#" className="w-9 h-9 bg-gray-800 rounded-lg flex items-center justify-center hover:bg-primary-600 transition-colors">
-                <Linkedin className="w-4 h-4" />
-              </a>
-            </div>
+            <Link to="/contact" className="inline-flex items-center rounded-lg border border-gray-700 px-3 py-2 text-sm font-medium text-gray-200 transition-colors hover:border-primary-500 hover:text-primary-300">
+              Get in touch
+            </Link>
           </div>
 
           {/* Quick links */}
@@ -45,8 +37,8 @@ export default function Footer() {
           <div>
             <h3 className="text-white font-semibold mb-4">Contact</h3>
             <ul className="space-y-3 text-sm">
-              <li className="flex items-center gap-2"><Mail className="w-4 h-4 text-primary-400" /> support@jobconnect.com</li>
-              <li className="flex items-center gap-2"><Phone className="w-4 h-4 text-primary-400" /> +1 (555) 000-1234</li>
+              <li className="flex items-center gap-2"><Mail className="w-4 h-4 flex-shrink-0 text-primary-400" /><a href="mailto:support@jobconnect.com" className="transition-colors hover:text-primary-300">support@jobconnect.com</a></li>
+              <li className="flex items-center gap-2"><Phone className="w-4 h-4 flex-shrink-0 text-primary-400" /><a href="tel:+15550001234" className="transition-colors hover:text-primary-300">+1 (555) 000-1234</a></li>
               <li className="flex items-center gap-2"><MapPin className="w-4 h-4 text-primary-400" /> 123 Business Ave, NY</li>
             </ul>
           </div>

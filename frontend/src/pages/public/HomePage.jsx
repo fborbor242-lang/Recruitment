@@ -167,7 +167,7 @@ export default function HomePage() {
       </section>
 
       {/* Popular Categories */}
-      <section id="categories" className="py-16 bg-white">
+      <section id="categories" className="scroll-mt-20 bg-white py-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-end mb-8">
             <div>
