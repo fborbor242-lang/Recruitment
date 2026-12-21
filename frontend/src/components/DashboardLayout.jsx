@@ -85,7 +85,7 @@ export default function DashboardLayout({ children, navItems = [], title }) {
                   <Icon className="w-4 h-4 shrink-0" />
                   <span className="min-w-0 flex-1 truncate">{label}</span>
                   {to === notificationsPath && unreadNotifications > 0 && (
-                    <span className="rounded-full bg-primary-600 px-2 py-0.5 text-xs font-semibold text-white" aria-label={`${unreadNotifications} unread notifications`}>
+                    <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-semibold text-white" aria-label={`${unreadNotifications} unread notifications`}>
                       {unreadNotifications > 99 ? '99+' : unreadNotifications}
                     </span>
                   )}

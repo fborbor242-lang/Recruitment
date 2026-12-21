@@ -16,7 +16,6 @@ import {
 export const seekerNav = [
   { to: '/seeker', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/seeker/profile', label: 'My Profile', icon: User },
-  { to: '/seeker/cv', label: 'My CV / Resume', icon: FileText },
   { to: '/seeker/education', label: 'Education', icon: GraduationCap },
   { to: '/seeker/experience', label: 'Work Experience', icon: Briefcase },
   { to: '/seeker/skills-certifications', label: 'Skills & Certifications', icon: Award },
