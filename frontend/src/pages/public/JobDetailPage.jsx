@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom'
-import { MapPin, Briefcase, DollarSign, Calendar, Building2, ArrowLeft, ExternalLink, Flag, Bookmark, BadgeCheck } from 'lucide-react'
+import { MapPin, Briefcase, DollarSign, Calendar, Building2, ArrowLeft, ExternalLink, Flag, Bookmark, BadgeCheck, FileText, ImagePlus } from 'lucide-react'
 import Navbar from '../../components/Navbar'
 import Footer from '../../components/Footer'
 import LoadingSpinner from '../../components/LoadingSpinner'
@@ -18,6 +18,8 @@ export default function JobDetailPage() {
   const [applying, setApplying] = useState(false)
   const [coverLetter, setCoverLetter] = useState('')
   const [screeningAnswers, setScreeningAnswers] = useState({})
+  const [applicationLetter, setApplicationLetter] = useState(null)
+  const [passportPhoto, setPassportPhoto] = useState(null)
   const [showApplyForm, setShowApplyForm] = useState(false)
   const [alreadyApplied, setAlreadyApplied] = useState(false)
   const [isSaved, setIsSaved] = useState(false)
@@ -69,15 +71,42 @@ export default function JobDetailPage() {
     e.preventDefault()
     setApplying(true)
     try {
-      await api.post('/applications', { jobId: id, coverLetter, screeningAnswers })
+      const formData = new FormData()
+      formData.append('jobId', id)
+      formData.append('coverLetter', coverLetter)
+      formData.append('screeningAnswers', JSON.stringify(screeningAnswers))
+      if (applicationLetter) formData.append('applicationLetter', applicationLetter)
+      if (passportPhoto) formData.append('passportPhoto', passportPhoto)
+      await api.post('/applications', formData)
       setAlreadyApplied(true)
       setShowApplyForm(false)
+      setApplicationLetter(null)
+      setPassportPhoto(null)
       setMessage({ type: 'success', text: 'Application submitted successfully!' })
     } catch (err) {
       setMessage({ type: 'error', text: err.response?.data?.message || 'Failed to apply.' })
     } finally {
       setApplying(false)
     }
+  }
+
+  const handleApplicationFile = (event, type) => {
+    const file = event.target.files?.[0]
+    if (!file) return
+    const allowedExtensions = type === 'applicationLetter' ? /\.(pdf|doc|docx)$/i : /\.(jpe?g|png)$/i
+    if (!allowedExtensions.test(file.name) || file.size > 5 * 1024 * 1024) {
+      setMessage({
+        type: 'error',
+        text: type === 'applicationLetter'
+          ? 'Choose a PDF, DOC, or DOCX application letter no larger than 5MB.'
+          : 'Choose a JPG, JPEG, or PNG passport photograph no larger than 5MB.',
+      })
+      event.target.value = ''
+      return
+    }
+    if (type === 'applicationLetter') setApplicationLetter(file)
+    else setPassportPhoto(file)
+    setMessage(null)
   }
 
   const handleReport = async (event) => {
@@ -208,21 +237,48 @@ export default function JobDetailPage() {
 
             {/* Apply form */}
             {showApplyForm && (
-              <div className="card border-primary-200">
-                <h2 className="text-lg font-semibold mb-4">Submit Application</h2>
+              <div className="overflow-hidden rounded-2xl border border-primary-100 bg-white shadow-sm">
+                <div className="border-b border-primary-100 bg-gradient-to-r from-primary-50 to-white px-5 py-5 sm:px-7">
+                  <h2 className="text-xl font-bold text-gray-900">Submit Application</h2>
+                  <p className="mt-1 text-sm text-gray-600">Share your details and supporting documents with the employer.</p>
+                </div>
                 {message && (
-                  <div className={`mb-4 p-3 rounded-lg text-sm ${message.type === 'success' ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>
+                  <div className={`mx-5 mt-5 rounded-lg p-3 text-sm sm:mx-7 ${message.type === 'success' ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>
                     {message.text}
                   </div>
                 )}
-                <form onSubmit={handleApply}>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Cover Letter (optional)</label>
-                  <textarea
-                    rows={5} value={coverLetter} onChange={(e) => setCoverLetter(e.target.value)}
-                    className="input-field mb-4" placeholder="Introduce yourself and explain why you're a great fit..."
-                  />
+                <form onSubmit={handleApply} className="space-y-6 p-5 sm:p-7">
+                  <label className="block text-sm font-semibold text-gray-800">
+                    Cover letter <span className="font-normal text-gray-500">(optional)</span>
+                    <textarea
+                      rows={5} value={coverLetter} onChange={(e) => setCoverLetter(e.target.value)}
+                      maxLength={10000} className="input-field mt-2" placeholder="Introduce yourself and explain why you're a great fit..."
+                    />
+                  </label>
+
+                  <section className="space-y-4">
+                    <div>
+                      <h3 className="text-sm font-bold text-gray-900">Supporting documents</h3>
+                      <p className="mt-1 text-xs text-gray-500">Both uploads are optional. Maximum file size: 5MB each.</p>
+                    </div>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <label className="block rounded-xl border border-dashed border-gray-300 bg-gray-50/70 p-4 transition hover:border-primary-400 hover:bg-primary-50/40">
+                        <span className="flex items-center gap-2 text-sm font-semibold text-gray-800"><FileText className="h-4 w-4 text-primary-700" />Application letter</span>
+                        <span className="mt-1 block text-xs text-gray-500">PDF, DOC, or DOCX</span>
+                        <input type="file" accept=".pdf,.doc,.docx" onChange={(event) => handleApplicationFile(event, 'applicationLetter')} className="mt-3 block w-full text-xs text-gray-600 file:mr-3 file:rounded-lg file:border-0 file:bg-white file:px-3 file:py-2 file:text-xs file:font-semibold file:text-primary-700" />
+                        {applicationLetter && <span className="mt-2 block truncate text-xs font-medium text-green-700">{applicationLetter.name}</span>}
+                      </label>
+                      <label className="block rounded-xl border border-dashed border-gray-300 bg-gray-50/70 p-4 transition hover:border-primary-400 hover:bg-primary-50/40">
+                        <span className="flex items-center gap-2 text-sm font-semibold text-gray-800"><ImagePlus className="h-4 w-4 text-primary-700" />Passport photograph</span>
+                        <span className="mt-1 block text-xs text-gray-500">JPG, JPEG, or PNG</span>
+                        <input type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" onChange={(event) => handleApplicationFile(event, 'passportPhoto')} className="mt-3 block w-full text-xs text-gray-600 file:mr-3 file:rounded-lg file:border-0 file:bg-white file:px-3 file:py-2 file:text-xs file:font-semibold file:text-primary-700" />
+                        {passportPhoto && <span className="mt-2 block truncate text-xs font-medium text-green-700">{passportPhoto.name}</span>}
+                      </label>
+                    </div>
+                  </section>
+
                   {job.screeningQuestions?.length > 0 && (
-                    <div className="mb-4 space-y-3">
+                    <section className="space-y-3 border-t border-gray-100 pt-5">
                       <h3 className="font-semibold text-gray-900">Screening questions</h3>
                       {job.screeningQuestions.map((question) => (
                         <label key={question.id} className="block text-sm font-medium text-gray-700">
@@ -237,14 +293,14 @@ export default function JobDetailPage() {
                           />
                         </label>
                       ))}
-                    </div>
+                    </section>
                   )}
-                  {job.applicationInstructions && <p className="mb-4 rounded-lg bg-blue-50 p-3 text-sm text-blue-800">{job.applicationInstructions}</p>}
-                  <div className="flex gap-3">
-                    <button type="submit" disabled={applying} className="btn-primary">
+                  {job.applicationInstructions && <p className="rounded-lg bg-blue-50 p-3 text-sm text-blue-800">{job.applicationInstructions}</p>}
+                  <div className="flex flex-col-reverse gap-3 border-t border-gray-100 pt-5 sm:flex-row">
+                    <button type="button" onClick={() => setShowApplyForm(false)} className="btn-secondary">Cancel</button>
+                    <button type="submit" disabled={applying} className="btn-primary disabled:cursor-not-allowed disabled:opacity-60">
                       {applying ? 'Submitting...' : 'Submit Application'}
                     </button>
-                    <button type="button" onClick={() => setShowApplyForm(false)} className="btn-secondary">Cancel</button>
                   </div>
                 </form>
               </div>
@@ -281,7 +337,7 @@ export default function JobDetailPage() {
                       <Link to="/seeker/applications" className="text-sm text-primary-600 hover:underline mt-1 block">View your applications</Link>
                     </div>
                   ) : (
-                    <button onClick={() => setShowApplyForm(true)} className="btn-primary w-full">Apply Now</button>
+                    <button onClick={() => { setMessage(null); setShowApplyForm(true) }} className="btn-primary w-full">Apply Now</button>
                   )}
                   <button
                     type="button"

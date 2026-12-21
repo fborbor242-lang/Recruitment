@@ -3,6 +3,7 @@ const {
   applyForJob,
   getMyApplications,
   withdrawApplication,
+  downloadApplicationDocument,
   getJobApplications,
   getEmployerApplications,
   getAdminApplications,
@@ -18,11 +19,13 @@ const {
   respondToInterview,
 } = require('../controllers/communication.controller');
 const { authenticate, authorize } = require('../middleware/auth');
+const { handleApplicationUpload } = require('../middleware/upload');
 
 // Job seeker routes
-router.post('/', authenticate, authorize('JOB_SEEKER'), applyForJob);
+router.post('/', authenticate, authorize('JOB_SEEKER'), handleApplicationUpload, applyForJob);
 router.get('/my', authenticate, authorize('JOB_SEEKER'), getMyApplications);
 router.patch('/:id/withdraw', authenticate, authorize('JOB_SEEKER'), withdrawApplication);
+router.get('/:id/documents/:documentType', authenticate, authorize('JOB_SEEKER', 'EMPLOYER', 'ADMIN'), downloadApplicationDocument);
 router.get('/interviews/my', authenticate, authorize('JOB_SEEKER'), getMyInterviews);
 router.patch('/interviews/:id/response', authenticate, authorize('JOB_SEEKER'), respondToInterview);
 router.get('/employer/interviews', authenticate, authorize('EMPLOYER'), getEmployerInterviews);

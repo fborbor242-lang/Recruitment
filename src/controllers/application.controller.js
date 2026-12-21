@@ -1,11 +1,74 @@
 const prisma = require('../utils/prisma');
 const { notifyApplicationStatus, createNotification } = require('../utils/seeker-notifications');
 const { sendNoticeEmail } = require('../utils/email');
+const fs = require('fs');
+const path = require('path');
+
+const APPLICATION_UPLOAD_DIR = path.join(__dirname, '../../uploads/private/applications');
+const safeOriginalFileName = (fileName) => path.basename(fileName.replace(/\\/g, '/')).slice(0, 255);
+
+const getApplicationFiles = (files = {}) => [
+  ...(files.applicationLetter || []),
+  ...(files.passportPhoto || []),
+];
+
+const cleanupApplicationFiles = (files) => {
+  for (const file of getApplicationFiles(files)) {
+    if (fs.existsSync(file.path)) fs.unlinkSync(file.path);
+  }
+};
+
+const hasValidApplicationDocumentSignature = (file, documentType) => {
+  const header = Buffer.alloc(8);
+  const descriptor = fs.openSync(file.path, 'r');
+  let bytesRead;
+  try {
+    bytesRead = fs.readSync(descriptor, header, 0, header.length, 0);
+  } finally {
+    fs.closeSync(descriptor);
+  }
+
+  const extension = path.extname(file.originalname).toLowerCase();
+  if (documentType === 'applicationLetter') {
+    if (extension === '.pdf') return bytesRead >= 5 && header.subarray(0, 5).toString() === '%PDF-';
+    if (extension === '.doc') return header.equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]));
+    if (extension === '.docx') return bytesRead >= 4 && header[0] === 0x50 && header[1] === 0x4b;
+    return false;
+  }
+  if (extension === '.png') return bytesRead >= 8 && header.equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  if (extension === '.jpg' || extension === '.jpeg') return bytesRead >= 3 && header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff;
+  return false;
+};
 
 // POST /api/applications (job seeker)
 const applyForJob = async (req, res) => {
+  let filesPersisted = false;
   try {
-    const { jobId, coverLetter, screeningAnswers } = req.body;
+    const { jobId, coverLetter } = req.body;
+    let { screeningAnswers } = req.body;
+    const applicationLetter = req.files?.applicationLetter?.[0];
+    const passportPhoto = req.files?.passportPhoto?.[0];
+
+    if (typeof coverLetter !== 'undefined' && (typeof coverLetter !== 'string' || coverLetter.length > 10000)) {
+      return res.status(400).json({ success: false, message: 'Cover letter must be 10,000 characters or fewer.' });
+    }
+    if (typeof screeningAnswers === 'string') {
+      try {
+        screeningAnswers = JSON.parse(screeningAnswers);
+      } catch {
+        return res.status(400).json({ success: false, message: 'Screening answers must be valid JSON.' });
+      }
+    }
+    for (const [file, type] of [[applicationLetter, 'applicationLetter'], [passportPhoto, 'passportPhoto']]) {
+      if (file && !hasValidApplicationDocumentSignature(file, type)) {
+        return res.status(400).json({
+          success: false,
+          message: type === 'applicationLetter'
+            ? 'The application letter file content does not match its format.'
+            : 'The passport photograph content does not match its format.',
+        });
+      }
+    }
 
     // Check job exists and is approved
     const job = await prisma.job.findUnique({ where: { id: jobId }, include: { company: true } });
@@ -53,7 +116,16 @@ const applyForJob = async (req, res) => {
 
     const application = await prisma.$transaction(async (tx) => {
       const created = await tx.application.create({
-        data: { jobId, userId: req.user.id, coverLetter, screeningAnswers: normalizedScreeningAnswers },
+        data: {
+          jobId,
+          userId: req.user.id,
+          coverLetter: coverLetter || null,
+          screeningAnswers: normalizedScreeningAnswers,
+          applicationLetterFileName: applicationLetter ? safeOriginalFileName(applicationLetter.originalname) : null,
+          applicationLetterStoredName: applicationLetter?.filename || null,
+          passportPhotoFileName: passportPhoto ? safeOriginalFileName(passportPhoto.originalname) : null,
+          passportPhotoStoredName: passportPhoto?.filename || null,
+        },
         include: {
           job: { include: { company: { select: { name: true } }, category: true } },
         },
@@ -77,6 +149,7 @@ const applyForJob = async (req, res) => {
       });
       return created;
     });
+    filesPersisted = true;
 
     const employer = await prisma.user.findUnique({
       where: { id: job.company.userId },
@@ -99,13 +172,18 @@ const applyForJob = async (req, res) => {
       }),
     ]);
 
-    return res.status(201).json({ success: true, message: 'Application submitted successfully!', data: { application } });
+    const safeApplication = { ...application };
+    delete safeApplication.applicationLetterStoredName;
+    delete safeApplication.passportPhotoStoredName;
+    return res.status(201).json({ success: true, message: 'Application submitted successfully!', data: { application: safeApplication } });
   } catch (error) {
     if (error.code === 'P2002') {
       return res.status(409).json({ success: false, message: 'You have already applied for this job.' });
     }
     console.error('Apply error:', error);
     return res.status(500).json({ success: false, message: 'Failed to submit application.' });
+  } finally {
+    if (!filesPersisted) cleanupApplicationFiles(req.files);
   }
 };
 
@@ -118,6 +196,8 @@ const getMyApplications = async (req, res) => {
         id: true,
         jobId: true,
         coverLetter: true,
+        applicationLetterFileName: true,
+        passportPhotoFileName: true,
         status: true,
         withdrawnAt: true,
         createdAt: true,
@@ -223,6 +303,8 @@ const applicationApplicantSelect = (userId, role) => {
     screeningAnswers: true,
     createdAt: true,
     coverLetter: true,
+    applicationLetterFileName: true,
+    passportPhotoFileName: true,
     statusHistory: {
       select: { id: true, status: true, createdAt: true },
       orderBy: { createdAt: 'asc' },
@@ -235,6 +317,44 @@ const applicationApplicantSelect = (userId, role) => {
     user: { select: userSelect },
     job: { select: { id: true, title: true, screeningQuestions: true, category: { select: { name: true } } } },
   };
+};
+
+const downloadApplicationDocument = async (req, res) => {
+  try {
+    const { id, documentType } = req.params;
+    const documentFields = {
+      applicationLetter: { fileName: 'applicationLetterFileName', storedName: 'applicationLetterStoredName' },
+      passportPhoto: { fileName: 'passportPhotoFileName', storedName: 'passportPhotoStoredName' },
+    };
+    const fields = documentFields[documentType];
+    if (!fields) return res.status(400).json({ success: false, message: 'Choose a valid application document.' });
+
+    const application = await prisma.application.findUnique({
+      where: { id },
+      select: {
+        userId: true,
+        [fields.fileName]: true,
+        [fields.storedName]: true,
+        job: { select: { company: { select: { userId: true } } } },
+      },
+    });
+    if (!application) return res.status(404).json({ success: false, message: 'Application not found.' });
+    if (req.user.role === 'JOB_SEEKER' && application.userId !== req.user.id) {
+      return res.status(403).json({ success: false, message: 'You are not authorized to view this document.' });
+    }
+    if (req.user.role === 'EMPLOYER' && application.job.company.userId !== req.user.id) {
+      return res.status(403).json({ success: false, message: 'You are not authorized to view this document.' });
+    }
+
+    const storedName = application[fields.storedName];
+    if (!storedName) return res.status(404).json({ success: false, message: 'This application has no such document.' });
+    const filePath = path.resolve(APPLICATION_UPLOAD_DIR, path.basename(storedName));
+    if (!fs.existsSync(filePath)) return res.status(404).json({ success: false, message: 'The application document is no longer available.' });
+    return res.download(filePath, safeOriginalFileName(application[fields.fileName] || documentType));
+  } catch (error) {
+    console.error('Application document download error:', error);
+    return res.status(500).json({ success: false, message: 'Failed to download application document.' });
+  }
 };
 
 const getJobApplications = async (req, res) => {
@@ -460,6 +580,7 @@ module.exports = {
   applyForJob,
   getMyApplications,
   withdrawApplication,
+  downloadApplicationDocument,
   getJobApplications,
   getEmployerApplications,
   getAdminApplications,

@@ -306,6 +306,10 @@ model Application {
   userId      String
   coverLetter String?
   screeningAnswers Json?
+  applicationLetterFileName String?
+  applicationLetterStoredName String?
+  passportPhotoFileName String?
+  passportPhotoStoredName String?
   status      ApplicationStatus @default(PENDING)
   notes       String? // employer notes
   withdrawnAt DateTime?

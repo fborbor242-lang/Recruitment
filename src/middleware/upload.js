@@ -4,6 +4,8 @@ const { v4: uuidv4 } = require('uuid');
 const fs = require('fs');
 const verificationDir = path.join(__dirname, '../../uploads/private/company-verification');
 if (!fs.existsSync(verificationDir)) fs.mkdirSync(verificationDir, { recursive: true });
+const applicationDir = path.join(__dirname, '../../uploads/private/applications');
+if (!fs.existsSync(applicationDir)) fs.mkdirSync(applicationDir, { recursive: true });
 
 // Ensure upload directory exists
 const uploadDir = path.join(__dirname, '../../uploads/private/cvs');
@@ -56,6 +58,50 @@ const handleCVUpload = (req, res, next) => {
       return res.status(400).json({ success: false, message: err.message });
     }
     next();
+  });
+};
+
+const applicationUpload = multer({
+  storage: multer.diskStorage({
+    destination: (req, file, cb) => cb(null, applicationDir),
+    filename: (req, file, cb) => cb(null, `${uuidv4()}${path.extname(file.originalname).toLowerCase()}`),
+  }),
+  fileFilter: (req, file, cb) => {
+    const extension = path.extname(file.originalname).toLowerCase();
+    const allowed = file.fieldname === 'applicationLetter'
+      ? {
+        '.pdf': ['application/pdf'],
+        '.doc': ['application/msword', 'application/octet-stream'],
+        '.docx': ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/octet-stream'],
+      }
+      : file.fieldname === 'passportPhoto'
+        ? { '.jpg': ['image/jpeg'], '.jpeg': ['image/jpeg'], '.png': ['image/png'] }
+        : {};
+    if (allowed[extension]?.includes(file.mimetype)) return cb(null, true);
+    return cb(new Error(file.fieldname === 'applicationLetter'
+      ? 'Application letters must be PDF, DOC, or DOCX files.'
+      : 'Passport photographs must be JPG, JPEG, or PNG images.'), false);
+  },
+  limits: { fileSize: 5 * 1024 * 1024, files: 2 },
+}).fields([
+  { name: 'applicationLetter', maxCount: 1 },
+  { name: 'passportPhoto', maxCount: 1 },
+]);
+
+const handleApplicationUpload = (req, res, next) => {
+  applicationUpload(req, res, (error) => {
+    if (error) {
+      for (const files of Object.values(req.files || {})) {
+        for (const file of files) {
+          if (fs.existsSync(file.path)) fs.unlinkSync(file.path);
+        }
+      }
+      const message = error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE'
+        ? 'Application documents must be 5MB or smaller.'
+        : error.message;
+      return res.status(400).json({ success: false, message });
+    }
+    return next();
   });
 };
 
@@ -125,4 +171,4 @@ const handleLogoUpload = (req, res, next) => {
   });
 };
 
-module.exports = { handleCVUpload, handleVerificationUpload, handleLogoUpload };
+module.exports = { handleCVUpload, handleApplicationUpload, handleVerificationUpload, handleLogoUpload };

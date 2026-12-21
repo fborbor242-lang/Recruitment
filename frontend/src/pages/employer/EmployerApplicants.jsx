@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { ArrowLeft, Award, Briefcase, CalendarDays, Clock3, Download, FileText, GraduationCap, Mail, MapPin, MessageSquare, Phone, Save, Send } from 'lucide-react'
+import { ArrowLeft, Award, Briefcase, CalendarDays, Clock3, Download, FileText, GraduationCap, ImagePlus, Mail, MapPin, MessageSquare, Phone, Save, Send } from 'lucide-react'
 import DashboardLayout from '../../components/DashboardLayout'
 import StatusBadge from '../../components/StatusBadge'
 import LoadingSpinner from '../../components/LoadingSpinner'
@@ -16,6 +16,7 @@ export default function EmployerApplicants() {
   const [loading, setLoading] = useState(true)
   const [updating, setUpdating] = useState(null)
   const [downloadingCV, setDownloadingCV] = useState(null)
+  const [downloadingDocument, setDownloadingDocument] = useState(null)
   const [error, setError] = useState('')
   const [scheduleOpen, setScheduleOpen] = useState(null)
   const [scheduling, setScheduling] = useState(null)
@@ -87,6 +88,27 @@ export default function EmployerApplicants() {
       setError(err.response?.data?.message || 'Failed to download CV.')
     } finally {
       setDownloadingCV(null)
+    }
+  }
+
+  const downloadApplicationDocument = async (application, documentType, fileName) => {
+    const key = `${application.id}-${documentType}`
+    setDownloadingDocument(key)
+    setError('')
+    try {
+      const response = await api.get(`/applications/${application.id}/documents/${documentType}`, { responseType: 'blob' })
+      const downloadUrl = URL.createObjectURL(response.data)
+      const link = document.createElement('a')
+      link.href = downloadUrl
+      link.download = fileName
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000)
+    } catch (err) {
+      setError(err.response?.data instanceof Blob ? 'Failed to download application document. Please check your access and try again.' : err.response?.data?.message || 'Failed to download application document.')
+    } finally {
+      setDownloadingDocument(null)
     }
   }
 
@@ -362,6 +384,29 @@ export default function EmployerApplicants() {
                           </button>
                         ) : (
                           <p className="mb-3 rounded-lg bg-gray-50 px-3 py-2 text-center text-xs text-gray-500">No CV uploaded</p>
+                        )}
+                        {(app.applicationLetterFileName || app.passportPhotoFileName) && (
+                          <div className="mb-3 space-y-2 rounded-lg border border-gray-200 p-3">
+                            <p className="text-xs font-semibold text-gray-700">Application documents</p>
+                            {app.applicationLetterFileName && (
+                              <button type="button" onClick={() => downloadApplicationDocument(app, 'applicationLetter', app.applicationLetterFileName)}
+                                disabled={downloadingDocument === `${app.id}-applicationLetter`}
+                                className="flex w-full items-center gap-2 text-left text-xs font-medium text-primary-700 hover:text-primary-900 disabled:opacity-50">
+                                <FileText className="h-4 w-4 flex-shrink-0" />
+                                <span className="min-w-0 flex-1 truncate">{downloadingDocument === `${app.id}-applicationLetter` ? 'Downloading letter...' : app.applicationLetterFileName}</span>
+                                <Download className="h-3.5 w-3.5 flex-shrink-0" />
+                              </button>
+                            )}
+                            {app.passportPhotoFileName && (
+                              <button type="button" onClick={() => downloadApplicationDocument(app, 'passportPhoto', app.passportPhotoFileName)}
+                                disabled={downloadingDocument === `${app.id}-passportPhoto`}
+                                className="flex w-full items-center gap-2 text-left text-xs font-medium text-primary-700 hover:text-primary-900 disabled:opacity-50">
+                                <ImagePlus className="h-4 w-4 flex-shrink-0" />
+                                <span className="min-w-0 flex-1 truncate">{downloadingDocument === `${app.id}-passportPhoto` ? 'Downloading photo...' : app.passportPhotoFileName}</span>
+                                <Download className="h-3.5 w-3.5 flex-shrink-0" />
+                              </button>
+                            )}
+                          </div>
                         )}
                         <button type="button" onClick={() => setScheduleOpen(scheduleOpen === app.id ? null : app.id)}
                           className="btn-primary mb-2 flex w-full items-center justify-center gap-2 text-sm">
