@@ -1,6 +1,7 @@
 import {
   Building2,
   BarChart3,
+  Bell,
   Briefcase,
   ClipboardList,
   Flag,
@@ -20,6 +21,7 @@ import {
 
 export const adminNav = [
   { to: '/admin', label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/admin/notifications', label: 'Notifications', icon: Bell },
   { to: '/admin/companies', label: 'Institutions', icon: Building2 },
   { to: '/admin/jobs', label: 'Job Vacancies', icon: Briefcase },
   { to: '/admin/featured', label: 'Featured Vacancies', icon: Star },

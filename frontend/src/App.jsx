@@ -65,6 +65,7 @@ import {
   AdminAnnouncements,
   AdminContent,
 } from './pages/admin/AdminOperations'
+import { adminNav } from './pages/admin/adminNav'
 
 // Protected route wrapper
 const ProtectedRoute = ({ children, roles }) => {
@@ -151,6 +152,7 @@ function App() {
 
           {/* Admin */}
           <Route path="/admin" element={<ProtectedRoute roles={['ADMIN']}><AdminDashboard /></ProtectedRoute>} />
+          <Route path="/admin/notifications" element={<ProtectedRoute roles={['ADMIN']}><SeekerNotifications navItems={adminNav} /></ProtectedRoute>} />
           <Route path="/admin/users" element={<ProtectedRoute roles={['ADMIN']}><AdminUsers /></ProtectedRoute>} />
           <Route path="/admin/seekers" element={<ProtectedRoute roles={['ADMIN']}><AdminUsers initialRole="JOB_SEEKER" /></ProtectedRoute>} />
           <Route path="/admin/jobs" element={<ProtectedRoute roles={['ADMIN']}><AdminJobs /></ProtectedRoute>} />

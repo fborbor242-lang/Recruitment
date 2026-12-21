@@ -1,6 +1,10 @@
 const prisma = require('../utils/prisma');
 const { writeAudit } = require('../utils/audit');
-const { notifyMatchingJobAlerts } = require('../utils/seeker-notifications');
+const {
+  notifyMatchingJobAlerts,
+  notifyAdminsOfNewJob,
+  notifyJobSeekersOfNewJob,
+} = require('../utils/seeker-notifications');
 
 const validScreeningQuestions = (questions) => {
   if (!Array.isArray(questions) || questions.length > 10) return false;
@@ -299,7 +303,11 @@ const createJob = async (req, res) => {
         },
         include: { company: true, category: true },
       });
-      if (jobStatus === 'APPROVED') await notifyMatchingJobAlerts(tx, created.id);
+      if (jobStatus !== 'DRAFT') await notifyAdminsOfNewJob(tx, created);
+      if (jobStatus === 'APPROVED') {
+        await notifyMatchingJobAlerts(tx, created.id);
+        await notifyJobSeekersOfNewJob(tx, created.id);
+      }
       return created;
     });
 
@@ -379,7 +387,11 @@ const updateJob = async (req, res) => {
         },
         include: { company: true, category: true },
       });
-      if (jobStatus === 'APPROVED') await notifyMatchingJobAlerts(tx, id);
+      if (jobStatus !== job.status && jobStatus !== 'DRAFT') await notifyAdminsOfNewJob(tx, saved);
+      if (jobStatus === 'APPROVED') {
+        await notifyMatchingJobAlerts(tx, id);
+        await notifyJobSeekersOfNewJob(tx, id);
+      }
       return saved;
     });
 
@@ -465,7 +477,10 @@ const updateJobStatus = async (req, res) => {
         },
         include: { company: true },
       });
-      if (status === 'APPROVED') await notifyMatchingJobAlerts(tx, id);
+      if (status === 'APPROVED') {
+        await notifyMatchingJobAlerts(tx, id);
+        await notifyJobSeekersOfNewJob(tx, id);
+      }
       await writeAudit(tx, req, {
         action: `JOB_${status}`,
         entityType: 'JOB',
@@ -588,7 +603,7 @@ const updateEmployerJobStatus = async (req, res) => {
   try {
     const job = await prisma.job.findFirst({
       where: { id: req.params.id, company: { userId: req.user.id } },
-      include: { company: { select: { isVerified: true, status: true } } },
+      include: { company: { select: { name: true, isVerified: true, status: true } } },
     });
     if (!job) return res.status(404).json({ success: false, message: 'Vacancy not found.' });
     if (status === 'PENDING' && (!job.company.isVerified || job.company.status !== 'VERIFIED')) {
@@ -610,7 +625,13 @@ const updateEmployerJobStatus = async (req, res) => {
         ...(nextStatus !== 'APPROVED' && { isFeatured: false, featuredUntil: null }),
       },
     });
-    if (nextStatus === 'APPROVED') await notifyMatchingJobAlerts(prisma, updated.id);
+    if (nextStatus !== job.status && ['PENDING', 'APPROVED'].includes(nextStatus)) {
+      await notifyAdminsOfNewJob(prisma, { ...job, status: nextStatus, updatedAt: updated.updatedAt });
+    }
+    if (nextStatus === 'APPROVED') {
+      await notifyMatchingJobAlerts(prisma, updated.id);
+      await notifyJobSeekersOfNewJob(prisma, updated.id);
+    }
     return res.json({
       success: true,
       message: nextStatus === 'PENDING' ? 'Vacancy submitted for administrative review.' : `Vacancy ${nextStatus.toLowerCase()}.`,

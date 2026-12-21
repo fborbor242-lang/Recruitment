@@ -25,9 +25,13 @@ export default function DashboardLayout({ children, navItems = [], title }) {
       })
       .catch((error) => console.error('Failed to load unread notification badge:', error))
     refreshUnreadCount()
+    const refreshInterval = window.setInterval(refreshUnreadCount, 30000)
+    window.addEventListener('focus', refreshUnreadCount)
     window.addEventListener('notifications-updated', refreshUnreadCount)
     return () => {
       active = false
+      window.clearInterval(refreshInterval)
+      window.removeEventListener('focus', refreshUnreadCount)
       window.removeEventListener('notifications-updated', refreshUnreadCount)
     }
   }, [hasNotificationsNav])
