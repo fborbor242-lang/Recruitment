@@ -17,8 +17,12 @@ export const AuthProvider = ({ children }) => {
         api.get('/auth/me').then((res) => {
           setUser(res.data.data.user)
           localStorage.setItem('user', JSON.stringify(res.data.data.user))
-        }).catch(() => {
-          logout()
+        }).catch((error) => {
+          if ([401, 403].includes(error.response?.status)) {
+            logout()
+          } else {
+            console.error('Failed to validate saved session. Keeping the session until the server is available.', error)
+          }
         }).finally(() => setLoading(false))
       } catch {
         logout()
