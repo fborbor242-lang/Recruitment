@@ -1,6 +1,6 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
-import { Briefcase, Mail, Phone, MapPin } from 'lucide-react'
+import { Briefcase, Mail, Phone, MessageCircle } from 'lucide-react'
 
 export default function Footer() {
   return (
@@ -37,9 +37,9 @@ export default function Footer() {
           <div>
             <h3 className="text-white font-semibold mb-4">Contact</h3>
             <ul className="space-y-3 text-sm">
-              <li className="flex items-center gap-2"><Mail className="w-4 h-4 flex-shrink-0 text-primary-400" /><a href="mailto:support@jobconnect.com" className="transition-colors hover:text-primary-300">support@jobconnect.com</a></li>
-              <li className="flex items-center gap-2"><Phone className="w-4 h-4 flex-shrink-0 text-primary-400" /><a href="tel:+15550001234" className="transition-colors hover:text-primary-300">+1 (555) 000-1234</a></li>
-              <li className="flex items-center gap-2"><MapPin className="w-4 h-4 text-primary-400" /> 123 Business Ave, NY</li>
+              <li className="flex items-center gap-2"><Mail className="w-4 h-4 flex-shrink-0 text-primary-400" /><a href="mailto:fborbor242@gmail.com" className="transition-colors hover:text-primary-300">fborbor242@gmail.com</a></li>
+              <li className="flex items-center gap-2"><Phone className="w-4 h-4 flex-shrink-0 text-primary-400" /><a href="tel:+231886111007" className="transition-colors hover:text-primary-300">+231 886 111 007</a></li>
+              <li className="flex items-center gap-2"><MessageCircle className="w-4 h-4 flex-shrink-0 text-primary-400" /><a href="https://wa.me/231886111007" target="_blank" rel="noreferrer" className="transition-colors hover:text-primary-300">Chat on WhatsApp</a></li>
             </ul>
           </div>
         </div>

@@ -1,11 +1,16 @@
 import React, { useState } from 'react'
-import { Mail, Phone, MapPin, Send } from 'lucide-react'
+import { Mail, Phone, MessageCircle, Send } from 'lucide-react'
 import Navbar from '../../components/Navbar'
 import Footer from '../../components/Footer'
 
 export default function ContactPage() {
   const [form, setForm] = useState({ name: '', email: '', subject: '', message: '' })
   const [sent, setSent] = useState(false)
+  const contactMethods = [
+    { Icon: Mail, label: 'Email', value: 'fborbor242@gmail.com', href: 'mailto:fborbor242@gmail.com' },
+    { Icon: Phone, label: 'Phone', value: '+231 886 111 007', href: 'tel:+231886111007' },
+    { Icon: MessageCircle, label: 'WhatsApp', value: 'Chat with us', href: 'https://wa.me/231886111007', external: true },
+  ]
 
   const handleSubmit = (e) => {
     e.preventDefault()
@@ -28,14 +33,14 @@ export default function ContactPage() {
           <div>
             <h2 className="text-xl font-bold mb-6">Get in Touch</h2>
             <div className="space-y-4 mb-8">
-              {[{ Icon: Mail, label: 'Email', value: 'support@jobconnect.com' }, { Icon: Phone, label: 'Phone', value: '+1 (555) 000-1234' }, { Icon: MapPin, label: 'Address', value: '123 Business Ave, New York, NY 10001' }].map(({ Icon, label, value }) => (
+              {contactMethods.map(({ Icon, label, value, href, external }) => (
                 <div key={label} className="flex items-start gap-3">
                   <div className="w-10 h-10 bg-primary-100 rounded-lg flex items-center justify-center flex-shrink-0">
                     <Icon className="w-5 h-5 text-primary-600" />
                   </div>
                   <div>
                     <div className="text-sm font-medium text-gray-900">{label}</div>
-                    <div className="text-sm text-gray-500">{value}</div>
+                    <a href={href} target={external ? '_blank' : undefined} rel={external ? 'noreferrer' : undefined} className="text-sm text-primary-700 hover:underline">{value}</a>
                   </div>
                 </div>
               ))}
